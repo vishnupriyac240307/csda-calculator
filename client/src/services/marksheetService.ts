@@ -1,0 +1,152 @@
+import { supabase } from '../lib/supabase';
+import { AdminStudentMarksheet, MarksheetRecord } from '../types';
+import { createServiceError, requireCurrentUserId } from './supabaseHelpers';
+
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+const ALLOWED_MIME_TYPES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp'
+]);
+
+function mapMarksheetRow(row: any): MarksheetRecord {
+  return {
+    id: row.id,
+    studentId: row.student_id,
+    semesterNumber: row.semester_number,
+    fileName: row.file_name,
+    filePath: row.file_path,
+    mimeType: row.mime_type,
+    fileSize: Number(row.file_size),
+    uploadedAt: row.uploaded_at,
+    updatedAt: row.updated_at
+  };
+}
+
+async function extractFnErrorMessage(fnError: any, fallback: string): Promise<string> {
+  let msg = fnError?.message || fallback;
+  try {
+    const ctx = fnError?.context;
+    if (ctx && typeof ctx.json === 'function') {
+      const errBody = await ctx.json();
+      if (errBody?.message) msg = errBody.message;
+    }
+  } catch {
+    // ignore parse fallback
+  }
+  return msg;
+}
+
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export const marksheetService = {
+  async getMyMarksheets(): Promise<MarksheetRecord[]> {
+    const userId = await requireCurrentUserId();
+    const { data, error } = await supabase
+      .from('marksheets')
+      .select('*')
+      .eq('student_id', userId)
+      .order('semester_number', { ascending: true });
+
+    if (error) {
+      throw createServiceError(error.message || 'Failed to load your marksheets.', 500);
+    }
+
+    return (data || []).map(mapMarksheetRow);
+  },
+
+  async uploadMarksheet(semesterNumber: number, file: File): Promise<MarksheetRecord> {
+    if (file.size <= 0 || file.size > MAX_FILE_SIZE) {
+      throw createServiceError('File size must be under 10 MB.', 400);
+    }
+    if (!ALLOWED_MIME_TYPES.has(file.type)) {
+      throw createServiceError('Only PDF, JPG, PNG, or WEBP files are supported.', 400);
+    }
+
+    const formData = new FormData();
+    formData.append('semesterNumber', String(semesterNumber));
+    formData.append('file', file);
+
+    const { data, error } = await supabase.functions.invoke('marksheet-drive', {
+      body: formData
+    });
+
+    if (error) {
+      const msg = await extractFnErrorMessage(error, 'Failed to upload marksheet.');
+      throw createServiceError(msg, 400);
+    }
+
+    if (!data?.success || !data?.marksheet) {
+      throw createServiceError(data?.message || 'Failed to upload marksheet.', 400);
+    }
+
+    return mapMarksheetRow(data.marksheet);
+  },
+
+  async deleteMarksheet(semesterNumber: number): Promise<void> {
+    const { data, error } = await supabase.functions.invoke('marksheet-drive', {
+      body: {
+        action: 'delete',
+        semesterNumber
+      }
+    });
+
+    if (error) {
+      const msg = await extractFnErrorMessage(error, 'Failed to delete marksheet.');
+      throw createServiceError(msg, 400);
+    }
+
+    if (!data?.success) {
+      throw createServiceError(data?.message || 'Failed to delete marksheet.', 400);
+    }
+  },
+
+  async getSignedUrl(filePath: string): Promise<string> {
+    const { data, error } = await supabase.functions.invoke('marksheet-drive', {
+      body: {
+        action: 'signed-url',
+        filePath
+      }
+    });
+
+    if (error) {
+      const msg = await extractFnErrorMessage(error, 'Unable to open document preview.');
+      throw createServiceError(msg, 403);
+    }
+
+    if (!data?.success || !data?.signedUrl) {
+      throw createServiceError(data?.message || 'Unable to generate secure document link.', 400);
+    }
+
+    return String(data.signedUrl);
+  },
+
+  async getAllStudentsMarksheets(): Promise<AdminStudentMarksheet[]> {
+    const { data, error } = await supabase
+      .from('marksheets')
+      .select(
+        'id, student_id, semester_number, file_name, file_path, mime_type, file_size, uploaded_at, updated_at, profiles:student_id (full_name, register_number, college_email)'
+      )
+      .order('uploaded_at', { ascending: false });
+
+    if (error) {
+      throw createServiceError(error.message || 'Failed to load uploaded student documents.', 403);
+    }
+
+    return (data || []).map((row: any) => {
+      const base = mapMarksheetRow(row);
+      const prof = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
+      return {
+        ...base,
+        studentName: prof?.full_name || 'Student',
+        rollNumber: prof?.register_number || 'N/A',
+        email: prof?.college_email || ''
+      };
+    });
+  }
+};

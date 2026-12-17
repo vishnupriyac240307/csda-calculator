@@ -161,3 +161,22 @@ export interface AdminPerformanceResponse {
   stats: AdminStats;
   students: StudentAdminData[];
 }
+
+export interface MarksheetRecord {
+  id: string;
+  studentId: string;
+  semesterNumber: number;
+  fileName: string;
+  filePath: string;
+  mimeType: string;
+  fileSize: number;
+  uploadedAt: string;
+  updatedAt: string;
+}
+
+export interface AdminStudentMarksheet extends MarksheetRecord {
+  studentName: string;
+  rollNumber: string;
+  email: string;
+}
+

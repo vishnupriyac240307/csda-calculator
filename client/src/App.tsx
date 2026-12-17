@@ -12,6 +12,7 @@ import { RegisterPage } from './pages/RegisterPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { SemesterPage } from './pages/SemesterPage';
 import { ResultsPage } from './pages/ResultsPage';
+import { MarksheetDrivePage } from './pages/MarksheetDrivePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 
@@ -50,6 +51,14 @@ export const App: React.FC = () => {
                 element={
                   <ProtectedRoute requiredRole="student">
                     <ResultsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/drive"
+                element={
+                  <ProtectedRoute requiredRole="student">
+                    <MarksheetDrivePage />
                   </ProtectedRoute>
                 }
               />

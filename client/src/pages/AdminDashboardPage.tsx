@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { adminService } from '../services/adminService';
-import { StudentAdminData, AdminStats } from '../types';
+import { marksheetService, formatFileSize } from '../services/marksheetService';
+import { StudentAdminData, AdminStats, AdminStudentMarksheet } from '../types';
+import { MarksheetPreviewModal } from '../components/MarksheetPreviewModal';
 import {
   Users,
   Award,
@@ -14,30 +16,56 @@ import {
   MinusCircle,
   Loader2,
   ShieldAlert,
-  GraduationCap
+  GraduationCap,
+  FolderOpen,
+  FileText,
+  Image as ImageIcon,
+  Eye,
+  X
 } from 'lucide-react';
 
 type SortOption = 'gpa-desc' | 'gpa-asc' | 'alpha-asc' | 'roll-asc';
+type AdminTab = 'rankings' | 'documents';
 
 export const AdminDashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [students, setStudents] = useState<StudentAdminData[]>([]);
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [allMarksheets, setAllMarksheets] = useState<AdminStudentMarksheet[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  const [activeTab, setActiveTab] = useState<AdminTab>('rankings');
   const [searchTerm, setSearchTerm] = useState('');
   const [sortOption, setSortOption] = useState<SortOption>('gpa-desc');
+
+  // Documents filter & preview state
+  const [docSearchTerm, setDocSearchTerm] = useState('');
+  const [docSemesterFilter, setDocSemesterFilter] = useState<number | 'all'>('all');
+  const [selectedStudentForDocs, setSelectedStudentForDocs] = useState<StudentAdminData | null>(null);
+  const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{
+    fileName: string;
+    mimeType: string;
+    fileSize: number;
+    semesterNumber: number;
+    studentLabel?: string;
+    signedUrl: string;
+  } | null>(null);
 
   useEffect(() => {
     const fetchAdminData = async () => {
       try {
         setLoading(true);
         setError(null);
-        const data = await adminService.getStudentsPerformance();
+        const [data, docs] = await Promise.all([
+          adminService.getStudentsPerformance(),
+          marksheetService.getAllStudentsMarksheets().catch(() => [] as AdminStudentMarksheet[])
+        ]);
         if (data.success) {
           setStudents(data.students);
           setStats(data.stats);
         }
+        setAllMarksheets(docs);
       } catch (err: any) {
         console.error('Failed to load admin data', err);
         setError(err.response?.data?.message || 'Failed to load administrator portal data.');
@@ -48,6 +76,56 @@ export const AdminDashboardPage: React.FC = () => {
 
     fetchAdminData();
   }, []);
+
+  const marksheetsByStudent = useMemo(() => {
+    const map = new Map<string, AdminStudentMarksheet[]>();
+    for (const doc of allMarksheets) {
+      const list = map.get(doc.studentId) || [];
+      list.push(doc);
+      map.set(doc.studentId, list);
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => a.semesterNumber - b.semesterNumber);
+    }
+    return map;
+  }, [allMarksheets]);
+
+  const filteredDocuments = useMemo(() => {
+    return allMarksheets.filter((doc) => {
+      if (docSemesterFilter !== 'all' && doc.semesterNumber !== docSemesterFilter) {
+        return false;
+      }
+      if (docSearchTerm.trim()) {
+        const term = docSearchTerm.toLowerCase().trim();
+        return (
+          doc.studentName.toLowerCase().includes(term) ||
+          doc.rollNumber.toLowerCase().includes(term) ||
+          doc.fileName.toLowerCase().includes(term) ||
+          doc.email.toLowerCase().includes(term)
+        );
+      }
+      return true;
+    });
+  }, [allMarksheets, docSearchTerm, docSemesterFilter]);
+
+  const handleOpenDocument = async (doc: AdminStudentMarksheet) => {
+    try {
+      setPreviewLoadingId(doc.id);
+      const signedUrl = await marksheetService.getSignedUrl(doc.filePath);
+      setPreviewDoc({
+        fileName: doc.fileName,
+        mimeType: doc.mimeType,
+        fileSize: doc.fileSize,
+        semesterNumber: doc.semesterNumber,
+        studentLabel: `${doc.studentName} (${doc.rollNumber})`,
+        signedUrl
+      });
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Unable to open document preview.');
+    } finally {
+      setPreviewLoadingId(null);
+    }
+  };
 
   // Filtered and Sorted list
   const processedStudents = useMemo(() => {
@@ -351,8 +429,43 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* Filter and Sorting Controls (Hidden in Print) */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 no-print">
+      {/* Filter and Sorting Controls / Tab Switcher (Hidden in Print) */}
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-3 no-print">
+        <button
+          onClick={() => setActiveTab('rankings')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+            activeTab === 'rankings'
+              ? 'bg-csda-600 text-white shadow-sm'
+              : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+          }`}
+        >
+          <Award className="w-4 h-4" />
+          <span>Rankings & Grades</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('documents')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+            activeTab === 'documents'
+              ? 'bg-csda-600 text-white shadow-sm'
+              : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+          }`}
+        >
+          <FolderOpen className="w-4 h-4" />
+          <span>Uploaded Documents</span>
+          <span
+            className={`px-2 py-0.5 rounded-full text-[11px] font-mono ${
+              activeTab === 'documents' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
+            }`}
+          >
+            {allMarksheets.length}
+          </span>
+        </button>
+      </div>
+
+      {activeTab === 'rankings' ? (
+        <>
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 no-print">
         {/* Search */}
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
@@ -450,12 +563,13 @@ export const AdminDashboardPage: React.FC = () => {
                 <th className="px-2 sm:px-4 py-3 sm:py-3.5 text-center">CGPA</th>
                 <th className="px-2 sm:px-4 py-3 sm:py-3.5 text-center">Credits</th>
                 <th className="px-2 sm:px-4 py-3 sm:py-3.5 text-center">Status</th>
+                <th className="px-2 sm:px-4 py-3 sm:py-3.5 text-center no-print">Marksheets</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-mono text-xs">
               {processedStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="px-6 py-8 text-center text-slate-400 font-sans">
+                  <td colSpan={13} className="px-6 py-8 text-center text-slate-400 font-sans">
                     No student records found matching your search.
                   </td>
                 </tr>
@@ -581,6 +695,27 @@ export const AdminDashboardPage: React.FC = () => {
                           </span>
                         )}
                       </td>
+
+                      {/* Uploaded Marksheets Count & Quick View */}
+                      <td className="px-3 py-3 text-center font-sans no-print">
+                        {(() => {
+                          const docs = marksheetsByStudent.get(student.id) || [];
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedStudentForDocs(student)}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                                docs.length > 0
+                                  ? 'bg-csda-50 text-csda-700 border-csda-200 hover:bg-csda-100'
+                                  : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
+                              }`}
+                            >
+                              <FolderOpen className="w-3 h-3" />
+                              <span>{docs.length}/6</span>
+                            </button>
+                          );
+                        })()}
+                      </td>
                     </tr>
                   );
                 })
@@ -589,6 +724,201 @@ export const AdminDashboardPage: React.FC = () => {
           </table>
         </div>
       </div>
+        </>
+      ) : (
+        /* Admin Uploaded Marksheets Document Explorer */
+        <div className="space-y-4 no-print">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+              <input
+                type="text"
+                placeholder="Search by student name, roll no, or file name..."
+                value={docSearchTerm}
+                onChange={(e) => setDocSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-csda-500 focus:border-csda-500"
+              />
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                onClick={() => setDocSemesterFilter('all')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  docSemesterFilter === 'all'
+                    ? 'bg-csda-600 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                All Semesters
+              </button>
+              {[1, 2, 3, 4, 5, 6].map((sem) => (
+                <button
+                  key={sem}
+                  onClick={() => setDocSemesterFilter(sem)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                    docSemesterFilter === sem
+                      ? 'bg-csda-600 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  Sem {sem}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead className="bg-slate-50 text-slate-700 text-[11px] sm:text-xs uppercase font-extrabold tracking-wider border-b border-slate-200">
+                  <tr>
+                    <th className="px-4 py-3.5">Roll No</th>
+                    <th className="px-4 py-3.5">Student Name</th>
+                    <th className="px-4 py-3.5 text-center">Semester</th>
+                    <th className="px-4 py-3.5">Uploaded File</th>
+                    <th className="px-4 py-3.5 text-center">Size</th>
+                    <th className="px-4 py-3.5 text-center">Uploaded On</th>
+                    <th className="px-4 py-3.5 text-center">Document</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {filteredDocuments.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-6 py-10 text-center text-slate-400">
+                        No uploaded marksheets found matching your filters.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredDocuments.map((doc) => {
+                      const isPdf = doc.mimeType === 'application/pdf';
+                      const isOpening = previewLoadingId === doc.id;
+                      return (
+                        <tr key={doc.id} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="px-4 py-3 font-mono font-bold text-slate-900">
+                            {doc.rollNumber}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="font-bold text-slate-900">{doc.studentName}</div>
+                            <div className="text-[11px] text-slate-400 font-mono">{doc.email}</div>
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <span className="px-2.5 py-1 rounded-full bg-csda-50 text-csda-800 border border-csda-200 font-bold text-[11px]">
+                              Semester {doc.semesterNumber}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2 font-medium text-slate-800">
+                              {isPdf ? (
+                                <FileText className="w-4 h-4 text-red-500 flex-shrink-0" />
+                              ) : (
+                                <ImageIcon className="w-4 h-4 text-blue-500 flex-shrink-0" />
+                              )}
+                              <span className="truncate max-w-[240px]" title={doc.fileName}>
+                                {doc.fileName}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-center font-mono text-slate-600">
+                            {formatFileSize(doc.fileSize)}
+                          </td>
+                          <td className="px-4 py-3 text-center font-mono text-slate-500">
+                            {new Date(doc.uploadedAt).toLocaleDateString()}
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenDocument(doc)}
+                              disabled={isOpening}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-csda-600 hover:bg-csda-700 text-white text-xs font-bold shadow-xs transition-colors disabled:opacity-50"
+                            >
+                              {isOpening ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Eye className="w-3.5 h-3.5" />
+                              )}
+                              <span>View</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Per-Student Marksheets Modal */}
+      {selectedStudentForDocs && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+          <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  {selectedStudentForDocs.fullName} — Uploaded Marksheets
+                </h3>
+                <p className="text-xs text-slate-500 font-mono">
+                  {selectedStudentForDocs.rollNumber} • {selectedStudentForDocs.email}
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedStudentForDocs(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="divide-y divide-slate-100 max-h-[65vh] overflow-y-auto">
+              {[1, 2, 3, 4, 5, 6].map((sem) => {
+                const studentDocs = marksheetsByStudent.get(selectedStudentForDocs.id) || [];
+                const doc = studentDocs.find((d) => d.semesterNumber === sem);
+                const isOpening = doc && previewLoadingId === doc.id;
+
+                return (
+                  <div key={sem} className="px-6 py-3.5 flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-slate-900">Semester {sem}</p>
+                      {doc ? (
+                        <p className="text-xs text-slate-500 truncate font-mono">
+                          {doc.fileName} • {formatFileSize(doc.fileSize)}
+                        </p>
+                      ) : (
+                        <p className="text-xs text-slate-400">Not uploaded</p>
+                      )}
+                    </div>
+
+                    {doc ? (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenDocument(doc)}
+                        disabled={Boolean(isOpening)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-csda-600 hover:bg-csda-700 text-white text-xs font-bold flex-shrink-0"
+                      >
+                        {isOpening ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5" />
+                        )}
+                        <span>View</span>
+                      </button>
+                    ) : (
+                      <span className="text-xs font-semibold text-slate-400 px-2.5 py-1 rounded-full bg-slate-100">
+                        Missing
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Document Preview Modal */}
+      <MarksheetPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
 
       {/* Official Footnote Note for PDF/Print */}
       <div className="pt-4 border-t border-slate-200 text-xs text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2">
