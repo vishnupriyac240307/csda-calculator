@@ -220,7 +220,7 @@ export const SemesterPage: React.FC = () => {
             Enter your marks. We'll calculate your SGPA and CGPA automatically.
           </h1>
           <p className="text-sm text-csda-200 mt-2">
-            Grading Rule: <strong>Core + Allied + Skill Based</strong> subjects are included. Excluded subjects (Languages & General courses) do not affect your GPA.
+            Grading Rule: <strong>Core + Allied + Skill Based</strong> subjects are included in your official SGPA & CGPA calculation.
           </p>
         </div>
       </div>
@@ -292,12 +292,14 @@ export const SemesterPage: React.FC = () => {
             {currentSemDef?.totalEligibleCredits} Eligible Credits
           </span>
           <span>•</span>
-          <span>{currentSemDef?.subjects.length} Total Registered Courses</span>
+          <span>
+            {currentSemDef?.subjects.filter((s) => s.isIncludedInGPA).length} Subjects
+          </span>
         </div>
 
         <div className="flex items-center gap-1.5 text-slate-500">
           <ShieldCheck className="w-4 h-4 text-emerald-600" />
-          <span>Excluded courses are completely isolated from SGPA/CGPA</span>
+          <span>Core + Allied + Skill Based official CSDA courses</span>
         </div>
       </div>
 

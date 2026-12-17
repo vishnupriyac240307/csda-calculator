@@ -73,7 +73,9 @@ export const SemesterCard: React.FC<SemesterCardProps> = ({ result }) => {
           </div>
           <div className="flex justify-between">
             <span className="text-slate-500">Eligible Subjects:</span>
-            <span className="font-medium text-slate-700">{result.subjects.length} Subjects</span>
+            <span className="font-medium text-slate-700">
+              {result.subjects.filter((s) => s.isIncludedInGPA).length} Subjects
+            </span>
           </div>
         </div>
       </div>

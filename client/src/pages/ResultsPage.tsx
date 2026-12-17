@@ -291,7 +291,9 @@ export const ResultsPage: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700 font-mono text-[11px] print:text-[10px]">
-                    {sem.subjects.map((sub) => (
+                    {sem.subjects
+                      .filter((sub) => sub.isIncludedInGPA)
+                      .map((sub) => (
                       <tr key={sub.subjectId} className="hover:bg-slate-50/50">
                         <td className="px-2.5 py-2 font-bold text-slate-800">{sub.code}</td>
                         <td className="px-2.5 py-2 font-sans font-medium text-slate-900 leading-tight">
