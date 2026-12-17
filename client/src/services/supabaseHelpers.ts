@@ -67,6 +67,13 @@ function normalizeCode(code: string): string {
   return code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
+function normalizeSubjectName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/^skill based subject \d+(?: lab)?:\s*/i, '');
+}
+
 export async function getSubjectMapping(forceRefresh = false): Promise<SubjectMappingCache> {
   if (mappingCache && !forceRefresh && Date.now() - mappingCache.fetchedAt < 5 * 60 * 1000) {
     return mappingCache;
@@ -97,10 +104,10 @@ export async function getSubjectMapping(forceRefresh = false): Promise<SubjectMa
     for (const sub of sem.subjects) {
       appIds.push(sub.id);
       if (sub.isIncludedInGPA) {
-        localBySemAndName.set(`${sem.semester}:${sub.name.trim().toLowerCase()}`, sub);
+        localBySemAndName.set(`${sem.semester}:${normalizeSubjectName(sub.name)}`, sub);
         localBySemAndCode.set(`${sem.semester}:${normalizeCode(sub.id)}`, sub);
-        // Also map CSDA103P -> CSDA103, CSDA104A -> CSDA104
-        localBySemAndCode.set(`${sem.semester}:${normalizeCode(sub.id).replace(/[PA]$/, '')}`, sub);
+        // Also map CSDA103P -> CSDA103, CSDA104A -> CSDA104, CSDA305S -> CSDA305
+        localBySemAndCode.set(`${sem.semester}:${normalizeCode(sub.id).replace(/[PAS]$/, '')}`, sub);
       }
     }
     semesterToAppIds.set(sem.semester, appIds);
@@ -112,7 +119,7 @@ export async function getSubjectMapping(forceRefresh = false): Promise<SubjectMa
     semDbIds.push(dbSub.id);
     semesterToDbIds.set(semNum, semDbIds);
 
-    const byName = localBySemAndName.get(`${semNum}:${dbSub.subject_name.trim().toLowerCase()}`);
+    const byName = localBySemAndName.get(`${semNum}:${normalizeSubjectName(dbSub.subject_name)}`);
     const byCode = localBySemAndCode.get(`${semNum}:${normalizeCode(dbSub.code)}`);
     const matched = byName || byCode;
     const appId = matched ? matched.id : dbSub.code;
