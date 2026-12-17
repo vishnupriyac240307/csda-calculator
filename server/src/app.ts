@@ -15,12 +15,24 @@ dotenv.config();
 
 const app: Application = express();
 
+// Trust reverse proxy headers (required for Vercel, Render, and express-rate-limit v7)
+app.set('trust proxy', 1);
+
 // Security middleware
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' }
+  })
+);
 
 // CORS configuration
+const envOrigins = (process.env.FRONTEND_URL || '')
+  .split(',')
+  .map((url) => url.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+
 const allowedOrigins = [
-  process.env.FRONTEND_URL || 'http://localhost:3000',
+  ...envOrigins,
   'http://localhost:5173',
   'http://localhost:3000'
 ];
@@ -30,10 +42,11 @@ app.use(
     origin: (origin, callback) => {
       // allow requests with no origin like curl or mobile
       if (!origin) return callback(null, true);
+      const cleanOrigin = origin.replace(/\/$/, '');
       if (
-        allowedOrigins.indexOf(origin) !== -1 ||
+        allowedOrigins.indexOf(cleanOrigin) !== -1 ||
         process.env.NODE_ENV !== 'production' ||
-        (typeof origin === 'string' && origin.endsWith('.vercel.app'))
+        cleanOrigin.endsWith('.vercel.app')
       ) {
         return callback(null, true);
       }
@@ -53,7 +66,15 @@ app.use(cookieParser());
 // Rate limit API routes
 app.use('/api', apiRateLimiter);
 
-// Health check endpoint
+// Health check endpoints
+app.get('/api', (_req: Request, res: Response) => {
+  res.status(200).json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    service: 'CSDA SGPA & CGPA Calculator API'
+  });
+});
+
 app.get('/api/health', (_req: Request, res: Response) => {
   res.status(200).json({
     status: 'ok',
