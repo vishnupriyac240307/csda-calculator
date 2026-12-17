@@ -41,7 +41,10 @@ export const LoginPage: React.FC = () => {
         password
       });
 
-      if (username.trim().toLowerCase() === 'admin') {
+      if (
+        username.trim().toLowerCase() === 'admin' ||
+        username.trim().toLowerCase() === 'admin@csda.ac.in'
+      ) {
         navigate('/admin', { replace: true });
       } else {
         navigate(from, { replace: true });
@@ -50,9 +53,7 @@ export const LoginPage: React.FC = () => {
       let msg = err.response?.data?.message;
       if (!msg) {
         if (err.message === 'Network Error' || err.code === 'ECONNREFUSED' || err.response?.status === 503) {
-          msg = 'Cannot connect to backend server. Make sure both backend and frontend are running by running "npm run dev" in the csda-calculator folder.';
-        } else if (err.response?.status === 500 || err.message?.includes('500')) {
-          msg = 'Backend server on port 5001 is offline or not reachable. Please start the backend with "npm run dev".';
+          msg = 'Unable to connect to Supabase authentication. Please check your internet connection and try again.';
         } else {
           msg = err.message || 'Invalid username or password. Please try again.';
         }

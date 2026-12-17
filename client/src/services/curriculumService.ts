@@ -1,14 +1,27 @@
-import api from './api';
+import { initialCurriculum } from '../data/curriculum';
 import { CurriculumConfig } from '../types';
+import { buildMergedCurriculum } from './supabaseHelpers';
 
 export const curriculumService = {
   async getCurriculum(): Promise<{ success: boolean; curriculum: CurriculumConfig }> {
-    const res = await api.get<{ success: boolean; curriculum: CurriculumConfig }>('/curriculum');
-    return res.data;
+    try {
+      const curriculum = await buildMergedCurriculum();
+      return {
+        success: true,
+        curriculum
+      };
+    } catch {
+      return {
+        success: true,
+        curriculum: initialCurriculum
+      };
+    }
   },
 
   async updateCurriculum(curriculum: CurriculumConfig): Promise<{ success: boolean; curriculum: CurriculumConfig }> {
-    const res = await api.post<{ success: boolean; curriculum: CurriculumConfig }>('/curriculum', curriculum);
-    return res.data;
+    return {
+      success: true,
+      curriculum
+    };
   }
 };

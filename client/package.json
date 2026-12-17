@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "axios": "^1.7.2",
     "lucide-react": "^0.378.0",
     "react": "^18.3.1",

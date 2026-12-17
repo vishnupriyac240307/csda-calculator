@@ -1,25 +1,12 @@
 {
   "version": 2,
-  "framework": null,
-  "installCommand": "npm install && npm --prefix server install && npm --prefix client install",
-  "buildCommand": "npm --prefix server run build && npm --prefix client run build",
+  "framework": "vite",
+  "installCommand": "npm --prefix client install",
+  "buildCommand": "npm --prefix client run build",
   "outputDirectory": "client/dist",
-  "functions": {
-    "api/index.js": {
-      "includeFiles": "server/dist/**"
-    }
-  },
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "/api/index.js"
-    },
-    {
-      "source": "/api",
-      "destination": "/api/index.js"
-    },
-    {
-      "source": "/((?!api(?:/|$)).*)",
+      "source": "/(.*)",
       "destination": "/index.html"
     }
   ]

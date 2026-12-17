@@ -76,7 +76,7 @@ export const RegisterPage: React.FC = () => {
       const msg =
         err.response?.data?.message ||
         (err.message === 'Network Error'
-          ? 'Network Error: Cannot connect to backend server. Make sure the backend is running on port 5001.'
+          ? 'Network Error: Unable to reach Supabase authentication. Please check your internet connection and try again.'
           : err.message || 'Registration failed. Please check your information and try again.');
       setErrorMessage(msg);
     } finally {
