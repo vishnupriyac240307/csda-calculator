@@ -59,6 +59,11 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
+    if (!/[a-zA-Z]/.test(formData.password) || !/[0-9]/.test(formData.password)) {
+      setErrorMessage('Password must include at least one letter and one number (e.g. csda2026).');
+      return;
+    }
+
     try {
       setLoading(true);
       await register({
