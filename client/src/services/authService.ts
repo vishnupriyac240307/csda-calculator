@@ -77,45 +77,48 @@ export const authService = {
     const cleanRoll = data.rollNumber.trim().toUpperCase();
     const cleanUsername = data.username.trim().toLowerCase();
 
-    const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-      email: cleanEmail,
-      password: data.password,
-      options: {
-        data: {
-          full_name: data.fullName.trim(),
-          register_number: cleanRoll,
-          username: cleanUsername,
-          phone_number: ''
-        }
+    const { data: fnData, error: fnError } = await supabase.functions.invoke('register-student', {
+      body: {
+        fullName: data.fullName.trim(),
+        rollNumber: cleanRoll,
+        email: cleanEmail,
+        username: cleanUsername,
+        password: data.password
       }
     });
 
-    if (signUpError) {
-      const msg = signUpError.message || 'Registration failed.';
-      if (msg.toLowerCase().includes('already registered')) {
-        throw createServiceError('An account with this email address already exists.', 409);
-      }
-      if (msg.toLowerCase().includes('database error saving new user')) {
-        throw createServiceError(
-          'This Roll Number or Username is already registered. Please verify and try again.',
-          409
-        );
+    if (fnError) {
+      let msg = fnError.message || 'Registration failed. Please try again.';
+      try {
+        const ctx = (fnError as any).context;
+        if (ctx && typeof ctx.json === 'function') {
+          const errBody = await ctx.json();
+          if (errBody?.message) msg = errBody.message;
+        }
+      } catch {
+        // ignore parse fallback
       }
       throw createServiceError(msg, 400);
     }
 
-    if (!signUpData.user) {
-      throw createServiceError('Registration failed. Please try again.', 400);
+    if (!fnData?.success) {
+      throw createServiceError(fnData?.message || 'Registration failed. Please try again.', 400);
     }
 
-    if (!signUpData.session) {
+    // Sign in immediately with newly created & pre-confirmed credentials
+    const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+      email: cleanEmail,
+      password: data.password
+    });
+
+    if (signInError || !signInData.user) {
       throw createServiceError(
-        'Account created! Please check your email inbox to confirm your email address, then log in.',
+        signInError?.message || 'Account created, but automatic login failed. Please sign in manually.',
         400
       );
     }
 
-    const profile = await fetchProfileWithRetry(signUpData.user.id);
+    const profile = await fetchProfileWithRetry(signInData.user.id);
     if (!profile) {
       throw createServiceError('Account created, but profile initialization failed. Please try logging in.', 500);
     }
@@ -123,7 +126,7 @@ export const authService = {
     return {
       success: true,
       message: 'Account registered successfully.',
-      token: signUpData.session.access_token,
+      token: signInData.session?.access_token,
       user: mapProfileRow(profile)
     };
   },
