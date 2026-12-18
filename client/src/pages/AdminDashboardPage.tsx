@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { adminService } from '../services/adminService';
 import { marksheetService, formatFileSize } from '../services/marksheetService';
-import { StudentAdminData, AdminStats, AdminStudentMarksheet } from '../types';
+import { StudentAdminData, AdminStats, AdminStudentMarksheet, StudentYearCategory } from '../types';
 import { MarksheetPreviewModal } from '../components/MarksheetPreviewModal';
 import {
   Users,
@@ -26,6 +26,14 @@ import {
 
 type SortOption = 'gpa-desc' | 'gpa-asc' | 'alpha-asc' | 'roll-asc';
 type AdminTab = 'rankings' | 'documents';
+type YearFilter = 'all' | StudentYearCategory;
+
+const YEAR_OPTIONS: { value: YearFilter; label: string; hint?: string }[] = [
+  { value: 'all', label: 'All Years' },
+  { value: '1st Year', label: '1st Year', hint: '26CSD' },
+  { value: '2nd Year', label: '2nd Year', hint: '25CSD' },
+  { value: '3rd Year', label: '3rd Year', hint: '24CSD' }
+];
 
 export const AdminDashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
@@ -35,12 +43,14 @@ export const AdminDashboardPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<AdminTab>('rankings');
+  const [yearFilter, setYearFilter] = useState<YearFilter>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [sortOption, setSortOption] = useState<SortOption>('gpa-desc');
 
   // Documents filter & preview state
   const [docSearchTerm, setDocSearchTerm] = useState('');
   const [docSemesterFilter, setDocSemesterFilter] = useState<number | 'all'>('all');
+  const [docYearFilter, setDocYearFilter] = useState<YearFilter>('all');
   const [selectedStudentForDocs, setSelectedStudentForDocs] = useState<StudentAdminData | null>(null);
   const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
   const [previewDoc, setPreviewDoc] = useState<{
@@ -90,8 +100,25 @@ export const AdminDashboardPage: React.FC = () => {
     return map;
   }, [allMarksheets]);
 
+  const yearCounts = useMemo(() => {
+    const counts: Record<YearFilter, number> = {
+      all: students.length,
+      '1st Year': 0,
+      '2nd Year': 0,
+      '3rd Year': 0,
+      Other: 0
+    };
+    for (const s of students) {
+      counts[s.yearCategory] = (counts[s.yearCategory] || 0) + 1;
+    }
+    return counts;
+  }, [students]);
+
   const filteredDocuments = useMemo(() => {
     return allMarksheets.filter((doc) => {
+      if (docYearFilter !== 'all' && doc.yearCategory !== docYearFilter) {
+        return false;
+      }
       if (docSemesterFilter !== 'all' && doc.semesterNumber !== docSemesterFilter) {
         return false;
       }
@@ -106,7 +133,7 @@ export const AdminDashboardPage: React.FC = () => {
       }
       return true;
     });
-  }, [allMarksheets, docSearchTerm, docSemesterFilter]);
+  }, [allMarksheets, docSearchTerm, docSemesterFilter, docYearFilter]);
 
   const handleOpenDocument = async (doc: AdminStudentMarksheet) => {
     try {
@@ -130,6 +157,11 @@ export const AdminDashboardPage: React.FC = () => {
   // Filtered and Sorted list
   const processedStudents = useMemo(() => {
     let result = [...students];
+
+    // Year filter (24CSD = 3rd Year, 25CSD = 2nd Year, 26CSD = 1st Year)
+    if (yearFilter !== 'all') {
+      result = result.filter((s) => s.yearCategory === yearFilter);
+    }
 
     // Search filter
     if (searchTerm.trim()) {
@@ -167,7 +199,7 @@ export const AdminDashboardPage: React.FC = () => {
     });
 
     return result;
-  }, [students, searchTerm, sortOption]);
+  }, [students, yearFilter, searchTerm, sortOption]);
 
   // Export to Excel (CSV with UTF-8 BOM for Microsoft Excel compatibility)
   const handleExportExcel = () => {
@@ -176,6 +208,7 @@ export const AdminDashboardPage: React.FC = () => {
     const headers = [
       'Rank',
       'Roll Number',
+      'Year',
       'Student Name',
       'Email Address',
       'Username',
@@ -204,6 +237,7 @@ export const AdminDashboardPage: React.FC = () => {
       return [
         idx + 1,
         `"${s.rollNumber}"`,
+        `"${s.yearCategory}"`,
         `"${s.fullName}"`,
         `"${s.email}"`,
         `"${s.username}"`,
@@ -354,7 +388,7 @@ export const AdminDashboardPage: React.FC = () => {
           Official Student Performance, Semester-wise SGPA & CGPA Ranking Ledger
         </p>
         <p className="text-[10px] text-slate-500 mt-1 font-mono">
-          Report Generated: {new Date().toLocaleDateString()} | Total Students: {students.length} | Rule: Core + Allied + Skill Based
+          Report Generated: {new Date().toLocaleDateString()} | Filter: {yearFilter === 'all' ? 'All Years' : yearFilter} | Students: {processedStudents.length} | Rule: Core + Allied + Skill Based
         </p>
       </div>
 
@@ -465,7 +499,53 @@ export const AdminDashboardPage: React.FC = () => {
 
       {activeTab === 'rankings' ? (
         <>
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 no-print">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 no-print">
+            {/* Year Category Filter Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <span className="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                <GraduationCap className="w-4 h-4 text-csda-600" />
+                <span>Filter by Year:</span>
+              </span>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                {YEAR_OPTIONS.map((opt) => {
+                  const active = yearFilter === opt.value;
+                  const count = yearCounts[opt.value] || 0;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setYearFilter(opt.value)}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border ${
+                        active
+                          ? 'bg-csda-600 text-white border-csda-600 shadow-sm'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      {opt.hint && (
+                        <span
+                          className={`text-[10px] font-mono ${
+                            active ? 'text-csda-100' : 'text-slate-400'
+                          }`}
+                        >
+                          ({opt.hint})
+                        </span>
+                      )}
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
+                          active ? 'bg-white/20 text-white' : 'bg-white text-slate-600 border border-slate-200'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
         {/* Search */}
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
@@ -529,6 +609,7 @@ export const AdminDashboardPage: React.FC = () => {
             Roll Number Wise
           </button>
         </div>
+            </div>
       </div>
 
       {/* Main Students Table */}
@@ -598,9 +679,14 @@ export const AdminDashboardPage: React.FC = () => {
                         </span>
                       </td>
 
-                      {/* Roll Number */}
+                      {/* Roll Number & Year Badge */}
                       <td className="px-4 py-3 font-bold text-slate-900">
-                        {student.rollNumber}
+                        <div>{student.rollNumber}</div>
+                        {student.yearCategory !== 'Other' && (
+                          <span className="inline-block mt-0.5 text-[10px] font-sans font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+                            {student.yearCategory}
+                          </span>
+                        )}
                       </td>
 
                       {/* Student Name & Email */}
@@ -728,42 +814,79 @@ export const AdminDashboardPage: React.FC = () => {
       ) : (
         /* Admin Uploaded Marksheets Document Explorer */
         <div className="space-y-4 no-print">
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-            <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-              <input
-                type="text"
-                placeholder="Search by student name, roll no, or file name..."
-                value={docSearchTerm}
-                onChange={(e) => setDocSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-csda-500 focus:border-csda-500"
-              />
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <span className="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                <GraduationCap className="w-4 h-4 text-csda-600" />
+                <span>Filter by Year:</span>
+              </span>
+              <div className="flex items-center gap-2 flex-wrap">
+                {YEAR_OPTIONS.map((opt) => {
+                  const active = docYearFilter === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setDocYearFilter(opt.value)}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border ${
+                        active
+                          ? 'bg-csda-600 text-white border-csda-600 shadow-sm'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      {opt.hint && (
+                        <span
+                          className={`text-[10px] font-mono ${
+                            active ? 'text-csda-100' : 'text-slate-400'
+                          }`}
+                        >
+                          ({opt.hint})
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <button
-                onClick={() => setDocSemesterFilter('all')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                  docSemesterFilter === 'all'
-                    ? 'bg-csda-600 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                All Semesters
-              </button>
-              {[1, 2, 3, 4, 5, 6].map((sem) => (
+            <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <input
+                  type="text"
+                  placeholder="Search by student name, roll no, or file name..."
+                  value={docSearchTerm}
+                  onChange={(e) => setDocSearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-csda-500 focus:border-csda-500"
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <button
-                  key={sem}
-                  onClick={() => setDocSemesterFilter(sem)}
+                  onClick={() => setDocSemesterFilter('all')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                    docSemesterFilter === sem
+                    docSemesterFilter === 'all'
                       ? 'bg-csda-600 text-white shadow-sm'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
-                  Sem {sem}
+                  All Semesters
                 </button>
-              ))}
+                {[1, 2, 3, 4, 5, 6].map((sem) => (
+                  <button
+                    key={sem}
+                    onClick={() => setDocSemesterFilter(sem)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                      docSemesterFilter === sem
+                        ? 'bg-csda-600 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    Sem {sem}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

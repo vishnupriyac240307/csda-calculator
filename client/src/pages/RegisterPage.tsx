@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getYearFromRollNumber } from '../utils/yearCategory';
 import {
   GraduationCap,
   User,
@@ -135,15 +136,26 @@ export const RegisterPage: React.FC = () => {
 
             {/* Roll Number */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Roll Number <span className="text-red-500">*</span>
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Roll Number <span className="text-red-500">*</span>
+                </label>
+                {(() => {
+                  const yr = getYearFromRollNumber(formData.rollNumber);
+                  if (yr === 'Other') return null;
+                  return (
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-csda-50 text-csda-700 border border-csda-200">
+                      {yr}
+                    </span>
+                  );
+                })()}
+              </div>
               <div className="relative">
                 <Hash className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
                 <input
                   type="text"
                   required
-                  placeholder="e.g. 23CSDA101"
+                  placeholder="e.g. 24CSD066 / 25CSD... / 26CSD..."
                   value={formData.rollNumber}
                   onChange={(e) => setFormData({ ...formData, rollNumber: e.target.value.toUpperCase() })}
                   className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 font-mono uppercase focus:outline-none focus:ring-2 focus:ring-csda-500 focus:border-csda-500"

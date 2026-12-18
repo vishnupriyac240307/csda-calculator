@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase';
 import { initialCurriculum } from '../data/curriculum';
 import { CurriculumConfig, SubjectCategory, SubjectDefinition, UserProfile } from '../types';
+import { getYearFromRollNumber } from '../utils/yearCategory';
 
 export interface DbSubjectRow {
   id: string;
@@ -32,6 +33,7 @@ export function mapProfileRow(row: any): UserProfile {
     id: row.id,
     fullName: row.full_name,
     rollNumber: row.register_number,
+    yearCategory: getYearFromRollNumber(row.register_number),
     email,
     username: row.username || fallbackUsername,
     role: row.role === 'admin' ? 'admin' : 'student',

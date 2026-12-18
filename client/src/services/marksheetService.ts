@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase';
 import { AdminStudentMarksheet, MarksheetRecord } from '../types';
 import { createServiceError, requireCurrentUserId } from './supabaseHelpers';
+import { getYearFromRollNumber } from '../utils/yearCategory';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_MIME_TYPES = new Set([
@@ -141,10 +142,12 @@ export const marksheetService = {
     return (data || []).map((row: any) => {
       const base = mapMarksheetRow(row);
       const prof = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
+      const rollNumber = prof?.register_number || 'N/A';
       return {
         ...base,
         studentName: prof?.full_name || 'Student',
-        rollNumber: prof?.register_number || 'N/A',
+        rollNumber,
+        yearCategory: getYearFromRollNumber(rollNumber),
         email: prof?.college_email || ''
       };
     });

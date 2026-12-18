@@ -104,10 +104,13 @@ export interface MarkValidationResult {
   error?: string;
 }
 
+export type StudentYearCategory = '1st Year' | '2nd Year' | '3rd Year' | 'Other';
+
 export interface UserProfile {
   id: string;
   fullName: string;
   rollNumber: string;
+  yearCategory?: StudentYearCategory;
   email: string;
   username: string;
   role?: 'student' | 'admin';
@@ -131,6 +134,7 @@ export interface StudentAdminData {
   id: string;
   fullName: string;
   rollNumber: string;
+  yearCategory: StudentYearCategory;
   email: string;
   username: string;
   semesters: Record<number, StudentSemesterOverview>;
@@ -177,6 +181,7 @@ export interface MarksheetRecord {
 export interface AdminStudentMarksheet extends MarksheetRecord {
   studentName: string;
   rollNumber: string;
+  yearCategory: StudentYearCategory;
   email: string;
 }
 

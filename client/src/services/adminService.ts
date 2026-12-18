@@ -10,6 +10,7 @@ import {
   SubjectMarkEntry
 } from '../types';
 import { buildMergedCurriculum, createServiceError, getSubjectMapping } from './supabaseHelpers';
+import { getYearFromRollNumber } from '../utils/yearCategory';
 
 export const adminService = {
   async getStudentsPerformance(): Promise<AdminPerformanceResponse> {
@@ -93,6 +94,7 @@ export const adminService = {
         id: p.id,
         fullName: p.full_name,
         rollNumber: p.register_number,
+        yearCategory: getYearFromRollNumber(p.register_number),
         email,
         username: p.username || fallbackUsername,
         semesters: semestersMap,

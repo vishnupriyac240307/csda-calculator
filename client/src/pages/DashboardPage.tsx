@@ -6,6 +6,7 @@ import { OverallAcademicSummary, SemesterCalculationResult } from '../types';
 import { initialCurriculum } from '../data/curriculum';
 import { calculateTotalCurriculumCredits } from '../data/curriculum';
 import { calculateOverallSummary, calculateSemesterResults } from '../utils/calculation';
+import { getYearFromRollNumber } from '../utils/yearCategory';
 import { DashboardCard } from '../components/DashboardCard';
 import { SemesterCard } from '../components/SemesterCard';
 import { PerformanceChart } from '../components/PerformanceChart';
@@ -85,10 +86,19 @@ export const DashboardPage: React.FC = () => {
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               Welcome back, {user?.fullName}!
             </h1>
-            <div className="flex items-center gap-4 text-xs sm:text-sm text-csda-200">
+            <div className="flex items-center gap-3 flex-wrap text-xs sm:text-sm text-csda-200">
               <span className="font-mono bg-white/10 px-2 py-0.5 rounded">
                 Roll No: {user?.rollNumber}
               </span>
+              {(() => {
+                const yr = getYearFromRollNumber(user?.rollNumber);
+                if (yr === 'Other') return null;
+                return (
+                  <span className="font-bold bg-sky-500/20 text-sky-100 border border-sky-300/30 px-2.5 py-0.5 rounded-full text-xs">
+                    {yr}
+                  </span>
+                );
+              })()}
               <span>•</span>
               <span className="font-mono">@{user?.username}</span>
             </div>
