@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { UserProfile } from '../types';
-import { authService, LoginData, RegisterData } from '../services/authService';
+import { authService, AuthResponse, LoginData, RegisterData } from '../services/authService';
 import { supabase } from '../lib/supabase';
 
 interface AuthContextType {
@@ -8,7 +8,7 @@ interface AuthContextType {
   loading: boolean;
   isAuthenticated: boolean;
   login: (data: LoginData) => Promise<void>;
-  register: (data: RegisterData) => Promise<void>;
+  register: (data: RegisterData) => Promise<AuthResponse>;
   logout: () => Promise<void>;
   updateUser: (updatedUser: Partial<UserProfile>) => void;
   refreshUser: () => Promise<void>;
@@ -57,11 +57,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const register = async (data: RegisterData) => {
+  const register = async (data: RegisterData): Promise<AuthResponse> => {
     const res = await authService.register(data);
     if (res.success && res.user) {
       setUser(res.user);
     }
+    return res;
   };
 
   const logout = async () => {

@@ -1,3 +1,4 @@
+import JSZip from 'jszip';
 import { supabase } from '../lib/supabase';
 import { AdminStudentMarksheet, MarksheetRecord } from '../types';
 import { createServiceError, requireCurrentUserId } from './supabaseHelpers';
@@ -151,5 +152,46 @@ export const marksheetService = {
         email: prof?.college_email || ''
       };
     });
+  },
+
+  async downloadMarksheetsZip(
+    docs: AdminStudentMarksheet[],
+    zipFileName: string,
+    onProgress?: (completed: number, total: number) => void
+  ): Promise<void> {
+    if (docs.length === 0) {
+      throw createServiceError('No marksheets available to export for this filter.', 400);
+    }
+
+    const zip = new JSZip();
+    let completed = 0;
+
+    for (const doc of docs) {
+      const signedUrl = await this.getSignedUrl(doc.filePath);
+      const response = await fetch(signedUrl);
+      if (!response.ok) {
+        throw createServiceError(`Failed to fetch ${doc.fileName}`, 500);
+      }
+      const blob = await response.blob();
+      const safeYear = doc.yearCategory.replace(/\s+/g, '_');
+      const safeName = doc.studentName.replace(/[^a-zA-Z0-9_-]/g, '_');
+      const extMatch = doc.fileName.match(/\.[a-zA-Z0-9]+$/);
+      const ext = extMatch ? extMatch[0] : '.pdf';
+      const entryPath = `${safeYear}/${doc.rollNumber}_${safeName}/Semester_${doc.semesterNumber}_${doc.rollNumber}${ext}`;
+      zip.file(entryPath, blob);
+
+      completed += 1;
+      onProgress?.(completed, docs.length);
+    }
+
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(zipBlob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', zipFileName);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   }
 };

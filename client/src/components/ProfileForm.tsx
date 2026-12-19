@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { UserProfile } from '../types';
 import { profileService, UpdateProfileData } from '../services/profileService';
 import { useAuth } from '../context/AuthContext';
+import { isValidCsdaRollNumber, isValidKprcasEmail } from '../utils/yearCategory';
 import {
   User,
   Hash,
@@ -75,6 +76,19 @@ export const ProfileForm: React.FC<ProfileFormProps> = ({ initialProfile, onProf
     if (!emailRegex.test(formData.email.trim())) {
       setErrorMsg('Please enter a valid email address.');
       return;
+    }
+
+    if (initialProfile.role !== 'admin') {
+      if (!isValidCsdaRollNumber(formData.rollNumber)) {
+        setErrorMsg(
+          'Roll number must start with 24CSD, 25CSD, or 26CSD followed by your roll digits (e.g. 24CSD066).'
+        );
+        return;
+      }
+      if (!isValidKprcasEmail(formData.email)) {
+        setErrorMsg('Only official KPRCAS college email addresses ending with @kprcas.ac.in are accepted.');
+        return;
+      }
     }
 
     try {

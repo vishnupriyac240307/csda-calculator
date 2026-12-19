@@ -185,3 +185,16 @@ export interface AdminStudentMarksheet extends MarksheetRecord {
   email: string;
 }
 
+export interface StudentBatchStats {
+  batchYear: StudentYearCategory;
+  myRank: number | null;
+  rankedStudentsCount: number;
+  totalStudentsInBatch: number;
+  myCgpa: number | null;
+  batchAverageCgpa: number | null;
+  batchTopCgpa: number | null;
+  percentile: number | null;
+  completedSemestersCount: number;
+  uploadedMarksheetsCount: number;
+}
+

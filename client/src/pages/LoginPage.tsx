@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { authService } from '../services/authService';
 import {
   GraduationCap,
   AtSign,
@@ -9,13 +10,16 @@ import {
   EyeOff,
   ArrowRight,
   Loader2,
-  AlertCircle
+  AlertCircle,
+  CheckCircle2,
+  RefreshCw
 } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
 
   const from = (location.state as any)?.from?.pathname || '/dashboard';
 
@@ -23,14 +27,27 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (searchParams.get('verified') === 'true') {
+      setInfoMessage('Email verified successfully! Please sign in with your credentials.');
+    } else if (searchParams.get('reset') === 'true') {
+      setInfoMessage('Password updated successfully! Sign in with your new password.');
+    }
+  }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setInfoMessage(null);
+    setUnverifiedEmail(null);
 
     if (!username.trim() || !password) {
-      setErrorMessage('Please enter both your username and password.');
+      setErrorMessage('Please enter both your username/email and password.');
       return;
     }
 
@@ -58,9 +75,27 @@ export const LoginPage: React.FC = () => {
           msg = err.message || 'Invalid username or password. Please try again.';
         }
       }
+      if (err.unverifiedEmail) {
+        setUnverifiedEmail(err.unverifiedEmail);
+      }
       setErrorMessage(msg);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!unverifiedEmail) return;
+    try {
+      setResending(true);
+      await authService.resendVerificationEmail(unverifiedEmail);
+      setInfoMessage(`Verification link resent to ${unverifiedEmail}. Please check your inbox.`);
+      setErrorMessage(null);
+      setUnverifiedEmail(null);
+    } catch (err: any) {
+      setErrorMessage(err.response?.data?.message || 'Unable to resend verification email.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -82,10 +117,30 @@ export const LoginPage: React.FC = () => {
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4">
         <div className="bg-white py-8 px-6 sm:px-8 shadow-sm rounded-2xl border border-slate-200">
+          {infoMessage && (
+            <div className="mb-6 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+              <span>{infoMessage}</span>
+            </div>
+          )}
+
           {errorMessage && (
-            <div className="mb-6 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
-              <span>{errorMessage}</span>
+            <div className="mb-6 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium space-y-2">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+              {unverifiedEmail && (
+                <button
+                  type="button"
+                  onClick={handleResendVerification}
+                  disabled={resending}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-red-200 text-red-700 hover:bg-red-100 text-[11px] font-bold transition-colors"
+                >
+                  {resending ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                  <span>Resend Verification Email</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -93,14 +148,14 @@ export const LoginPage: React.FC = () => {
             {/* Username or Email */}
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Username or Email
+                Username, Roll Number, or Email
               </label>
               <div className="relative">
                 <AtSign className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
                 <input
                   type="text"
                   required
-                  placeholder="Enter your username or email"
+                  placeholder="Enter username, roll no, or @kprcas.ac.in email"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-csda-500 focus:border-csda-500"
@@ -110,9 +165,17 @@ export const LoginPage: React.FC = () => {
 
             {/* Password */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Password
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Password
+                </label>
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-semibold text-csda-600 hover:text-csda-800"
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
                 <input

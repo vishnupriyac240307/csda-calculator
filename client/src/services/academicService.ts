@@ -5,6 +5,7 @@ import {
   CurriculumConfig,
   OverallAcademicSummary,
   SemesterCalculationResult,
+  StudentBatchStats,
   SubjectMarkEntry
 } from '../types';
 import {
@@ -287,5 +288,13 @@ export const academicService = {
       success: true,
       message: 'All academic marks have been cleared successfully.'
     };
+  },
+
+  async getBatchStats(): Promise<StudentBatchStats | null> {
+    const { data, error } = await supabase.functions.invoke('student-batch-stats');
+    if (error || !data?.success) {
+      return null;
+    }
+    return data as StudentBatchStats;
   }
 };

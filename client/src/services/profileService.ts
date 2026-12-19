@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { UserProfile } from '../types';
+import { isValidCsdaRollNumber, isValidKprcasEmail } from '../utils/yearCategory';
 import { createServiceError, mapProfileRow, requireCurrentUserId } from './supabaseHelpers';
 
 export interface UpdateProfileData {
@@ -54,6 +55,21 @@ export const profileService = {
 
     if (fetchErr || !currentProfile) {
       throw createServiceError('Profile not found.', 404);
+    }
+
+    if (currentProfile.role !== 'admin') {
+      if (!isValidCsdaRollNumber(cleanRoll)) {
+        throw createServiceError(
+          'Roll number must start with 24CSD, 25CSD, or 26CSD followed by your roll digits (e.g. 24CSD066).',
+          400
+        );
+      }
+      if (!isValidKprcasEmail(cleanEmail)) {
+        throw createServiceError(
+          'Only official KPRCAS college email addresses ending with @kprcas.ac.in are accepted.',
+          400
+        );
+      }
     }
 
     const updatePayload: Record<string, string> = {

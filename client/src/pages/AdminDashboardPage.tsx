@@ -21,7 +21,8 @@ import {
   FileText,
   Image as ImageIcon,
   Eye,
-  X
+  X,
+  Download
 } from 'lucide-react';
 
 type SortOption = 'gpa-desc' | 'gpa-asc' | 'alpha-asc' | 'roll-asc';
@@ -51,6 +52,8 @@ export const AdminDashboardPage: React.FC = () => {
   const [docSearchTerm, setDocSearchTerm] = useState('');
   const [docSemesterFilter, setDocSemesterFilter] = useState<number | 'all'>('all');
   const [docYearFilter, setDocYearFilter] = useState<YearFilter>('all');
+  const [exportingZip, setExportingZip] = useState(false);
+  const [zipProgress, setZipProgress] = useState<{ done: number; total: number } | null>(null);
   const [selectedStudentForDocs, setSelectedStudentForDocs] = useState<StudentAdminData | null>(null);
   const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
   const [previewDoc, setPreviewDoc] = useState<{
@@ -113,6 +116,45 @@ export const AdminDashboardPage: React.FC = () => {
     }
     return counts;
   }, [students]);
+
+  // Year-Specific KPI Cards stats
+  const activeKpiYear: YearFilter = activeTab === 'documents' ? docYearFilter : yearFilter;
+  const displayedStats = useMemo<AdminStats | null>(() => {
+    if (!stats) return null;
+    if (activeKpiYear === 'all') return stats;
+
+    const batch = students.filter((s) => s.yearCategory === activeKpiYear);
+    const withCgpa = batch.filter((s) => s.cgpa !== null).map((s) => s.cgpa as number);
+    return {
+      totalStudents: batch.length,
+      studentsWithCgpaCount: withCgpa.length,
+      departmentAverageCGPA:
+        withCgpa.length > 0 ? Number((withCgpa.reduce((a, b) => a + b, 0) / withCgpa.length).toFixed(2)) : null,
+      highestCGPA: withCgpa.length > 0 ? Math.max(...withCgpa) : null,
+      lowestCGPA: withCgpa.length > 0 ? Math.min(...withCgpa) : null,
+      completedDegreeCount: batch.filter((s) => s.isFinalCGPA).length
+    };
+  }, [stats, students, activeKpiYear]);
+
+  const handleBulkExportZip = async () => {
+    if (filteredDocuments.length === 0 || exportingZip) return;
+    try {
+      setExportingZip(true);
+      setZipProgress({ done: 0, total: filteredDocuments.length });
+      const yearPart = docYearFilter === 'all' ? 'All_Years' : docYearFilter.replace(/\s+/g, '_');
+      const semPart = docSemesterFilter === 'all' ? 'All_Semesters' : `Sem_${docSemesterFilter}`;
+      const filename = `CSDA_Marksheets_${yearPart}_${semPart}_${new Date().toISOString().slice(0, 10)}.zip`;
+
+      await marksheetService.downloadMarksheetsZip(filteredDocuments, filename, (done, total) => {
+        setZipProgress({ done, total });
+      });
+    } catch (err: any) {
+      alert(err.response?.data?.message || err.message || 'Failed to export marksheets ZIP.');
+    } finally {
+      setExportingZip(false);
+      setZipProgress(null);
+    }
+  };
 
   const filteredDocuments = useMemo(() => {
     return allMarksheets.filter((doc) => {
@@ -392,57 +434,61 @@ export const AdminDashboardPage: React.FC = () => {
         </p>
       </div>
 
-      {/* Department Statistics Cards (Hidden in Print) */}
-      {stats && (
+      {/* Year-Specific Department Statistics Cards (Hidden in Print) */}
+      {displayedStats && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 no-print">
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                Total Registered Students
+                {activeKpiYear === 'all' ? 'Total Registered Students' : `${activeKpiYear} Students`}
               </span>
               <Users className="w-5 h-5 text-csda-600" />
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-3xl font-extrabold text-slate-900 font-mono">
-                {stats.totalStudents}
+                {displayedStats.totalStudents}
               </span>
               <span className="text-xs text-slate-400">Students</span>
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">CSDA Department Database</p>
-          </div>
-
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                Department Average CGPA
-              </span>
-              <TrendingUp className="w-5 h-5 text-purple-600" />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold text-slate-900 font-mono">
-                {stats.departmentAverageCGPA !== null ? stats.departmentAverageCGPA.toFixed(2) : 'N/A'}
-              </span>
-              <span className="text-xs text-slate-400">/ 10.00</span>
-            </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              Across {stats.studentsWithCgpaCount} students with active marks
+              {activeKpiYear === 'all' ? 'All CSDA Batches' : `${activeKpiYear} Batch`}
             </p>
           </div>
 
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                Highest Cumulative CGPA
+                {activeKpiYear === 'all' ? 'Department Average CGPA' : `${activeKpiYear} Average CGPA`}
+              </span>
+              <TrendingUp className="w-5 h-5 text-purple-600" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-3xl font-extrabold text-slate-900 font-mono">
+                {displayedStats.departmentAverageCGPA !== null ? displayedStats.departmentAverageCGPA.toFixed(2) : 'N/A'}
+              </span>
+              <span className="text-xs text-slate-400">/ 10.00</span>
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Across {displayedStats.studentsWithCgpaCount} students with active marks
+            </p>
+          </div>
+
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                {activeKpiYear === 'all' ? 'Highest Cumulative CGPA' : `${activeKpiYear} Top CGPA`}
               </span>
               <Award className="w-5 h-5 text-emerald-600" />
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-3xl font-extrabold text-emerald-700 font-mono">
-                {stats.highestCGPA !== null ? stats.highestCGPA.toFixed(2) : 'N/A'}
+                {displayedStats.highestCGPA !== null ? displayedStats.highestCGPA.toFixed(2) : 'N/A'}
               </span>
               <span className="text-xs text-slate-400">/ 10.00</span>
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">Top Academic Performer</p>
+            <p className="text-[11px] text-slate-500 mt-1">
+              {activeKpiYear === 'all' ? 'Top Department Performer' : `Top Performer in ${activeKpiYear}`}
+            </p>
           </div>
 
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
@@ -454,11 +500,13 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-3xl font-extrabold text-slate-900 font-mono">
-                {stats.completedDegreeCount}
+                {displayedStats.completedDegreeCount}
               </span>
               <span className="text-xs text-slate-400">Graduates</span>
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">Degree Completion Status</p>
+            <p className="text-[11px] text-slate-500 mt-1">
+              {activeKpiYear === 'all' ? 'Degree Completion Status' : `${activeKpiYear} Completion`}
+            </p>
           </div>
         </div>
       )}
@@ -886,6 +934,27 @@ export const AdminDashboardPage: React.FC = () => {
                     Sem {sem}
                   </button>
                 ))}
+
+                <button
+                  type="button"
+                  onClick={handleBulkExportZip}
+                  disabled={filteredDocuments.length === 0 || exportingZip}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-50 ml-1"
+                >
+                  {exportingZip ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>
+                        Exporting {zipProgress ? `${zipProgress.done}/${zipProgress.total}` : '...'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Bulk Export ZIP ({filteredDocuments.length})</span>
+                    </>
+                  )}
+                </button>
               </div>
             </div>
           </div>

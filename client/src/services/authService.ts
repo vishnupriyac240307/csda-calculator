@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { UserProfile } from '../types';
+import { isValidCsdaRollNumber, isValidKprcasEmail } from '../utils/yearCategory';
 import { createServiceError, mapProfileRow } from './supabaseHelpers';
 
 export interface RegisterData {
@@ -20,7 +21,9 @@ export interface AuthResponse {
   success: boolean;
   message?: string;
   token?: string;
-  user: UserProfile;
+  requiresEmailVerification?: boolean;
+  email?: string;
+  user?: UserProfile;
 }
 
 async function fetchProfileWithRetry(userId: string, attempts = 4): Promise<any> {
@@ -61,64 +64,120 @@ async function resolveIdentifierToEmail(identifier: string): Promise<string> {
   return String(data.email).toLowerCase();
 }
 
+async function extractFnErrorMessage(fnError: any, fallback: string): Promise<string> {
+  let msg = fnError?.message || fallback;
+  try {
+    const ctx = fnError?.context;
+    if (ctx && typeof ctx.json === 'function') {
+      const errBody = await ctx.json();
+      if (errBody?.message) msg = errBody.message;
+    }
+  } catch {
+    // ignore
+  }
+  return msg;
+}
+
 export const authService = {
   async register(data: RegisterData): Promise<AuthResponse> {
-    if (!data.fullName.trim() || !data.rollNumber.trim() || !data.email.trim() || !data.username.trim() || !data.password) {
+    if (
+      !data.fullName.trim() ||
+      !data.rollNumber.trim() ||
+      !data.email.trim() ||
+      !data.username.trim() ||
+      !data.password
+    ) {
       throw createServiceError('All fields are required. Please fill in all information.', 400);
-    }
-    if (data.password !== data.confirmPassword) {
-      throw createServiceError('Passwords do not match. Please verify and re-enter.', 400);
-    }
-    if (data.password.length < 6) {
-      throw createServiceError('Password must be at least 6 characters long.', 400);
     }
 
     const cleanEmail = data.email.trim().toLowerCase();
     const cleanRoll = data.rollNumber.trim().toUpperCase();
     const cleanUsername = data.username.trim().toLowerCase();
 
-    const { data: fnData, error: fnError } = await supabase.functions.invoke('register-student', {
-      body: {
-        fullName: data.fullName.trim(),
-        rollNumber: cleanRoll,
-        email: cleanEmail,
-        username: cleanUsername,
-        password: data.password
-      }
-    });
-
-    if (fnError) {
-      let msg = fnError.message || 'Registration failed. Please try again.';
-      try {
-        const ctx = (fnError as any).context;
-        if (ctx && typeof ctx.json === 'function') {
-          const errBody = await ctx.json();
-          if (errBody?.message) msg = errBody.message;
-        }
-      } catch {
-        // ignore parse fallback
-      }
-      throw createServiceError(msg, 400);
-    }
-
-    if (!fnData?.success) {
-      throw createServiceError(fnData?.message || 'Registration failed. Please try again.', 400);
-    }
-
-    // Sign in immediately with newly created & pre-confirmed credentials
-    const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-      email: cleanEmail,
-      password: data.password
-    });
-
-    if (signInError || !signInData.user) {
+    if (!isValidCsdaRollNumber(cleanRoll)) {
       throw createServiceError(
-        signInError?.message || 'Account created, but automatic login failed. Please sign in manually.',
+        'Roll number must start with 24CSD, 25CSD, or 26CSD followed by your roll digits (e.g. 24CSD066).',
         400
       );
     }
 
-    const profile = await fetchProfileWithRetry(signInData.user.id);
+    if (!isValidKprcasEmail(cleanEmail)) {
+      throw createServiceError(
+        'Only official KPRCAS college email addresses ending with @kprcas.ac.in are accepted.',
+        400
+      );
+    }
+
+    if (data.password !== data.confirmPassword) {
+      throw createServiceError('Passwords do not match. Please verify and re-enter.', 400);
+    }
+    if (data.password.length < 6) {
+      throw createServiceError('Password must be at least 6 characters long.', 400);
+    }
+    if (!/[a-zA-Z]/.test(data.password) || !/[0-9]/.test(data.password)) {
+      throw createServiceError('Password must include at least one letter and one number (e.g. csda2026).', 400);
+    }
+
+    // 1. Validate uniqueness & format via Edge Function (also cleans up orphaned unprofiled auth rows)
+    const { data: checkData, error: checkErr } = await supabase.functions.invoke('check-registration', {
+      body: {
+        fullName: data.fullName.trim(),
+        rollNumber: cleanRoll,
+        email: cleanEmail,
+        username: cleanUsername
+      }
+    });
+
+    if (checkErr) {
+      const msg = await extractFnErrorMessage(checkErr, 'Registration validation failed.');
+      throw createServiceError(msg, 400);
+    }
+    if (!checkData?.success) {
+      throw createServiceError(checkData?.message || 'Registration validation failed.', 400);
+    }
+
+    // 2. Sign up with mandatory email verification link
+    const emailRedirectTo = `${window.location.origin}/login?verified=true`;
+    const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password: data.password,
+      options: {
+        emailRedirectTo,
+        data: {
+          full_name: data.fullName.trim(),
+          register_number: cleanRoll,
+          username: cleanUsername,
+          phone_number: ''
+        }
+      }
+    });
+
+    if (signUpError) {
+      const msg = signUpError.message || 'Registration failed.';
+      if (msg.toLowerCase().includes('rate limit')) {
+        throw createServiceError(
+          'Too many verification emails sent recently. Please wait a few minutes and try again.',
+          429
+        );
+      }
+      throw createServiceError(msg, 400);
+    }
+
+    if (!signUpData.user) {
+      throw createServiceError('Registration failed. Please try again.', 400);
+    }
+
+    // Email confirmation required when session is null
+    if (!signUpData.session) {
+      return {
+        success: true,
+        requiresEmailVerification: true,
+        email: cleanEmail,
+        message: `Verification email sent to ${cleanEmail}. Please click the link in your KPRCAS inbox before logging in.`
+      };
+    }
+
+    const profile = await fetchProfileWithRetry(signUpData.user.id);
     if (!profile) {
       throw createServiceError('Account created, but profile initialization failed. Please try logging in.', 500);
     }
@@ -126,9 +185,64 @@ export const authService = {
     return {
       success: true,
       message: 'Account registered successfully.',
-      token: signInData.session?.access_token,
+      token: signUpData.session.access_token,
       user: mapProfileRow(profile)
     };
+  },
+
+  async resendVerificationEmail(email: string): Promise<void> {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+      throw createServiceError('Please enter your @kprcas.ac.in email address.', 400);
+    }
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: cleanEmail,
+      options: {
+        emailRedirectTo: `${window.location.origin}/login?verified=true`
+      }
+    });
+    if (error) {
+      throw createServiceError(error.message || 'Could not resend verification email.', 400);
+    }
+  },
+
+  async requestPasswordReset(identifier: string): Promise<string> {
+    const clean = identifier.trim();
+    if (!clean) {
+      throw createServiceError('Please enter your registered @kprcas.ac.in email, username, or roll number.', 400);
+    }
+
+    let email: string;
+    try {
+      email = await resolveIdentifierToEmail(clean);
+    } catch {
+      throw createServiceError('No registered account was found with those details.', 404);
+    }
+
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`
+    });
+
+    if (error) {
+      throw createServiceError(error.message || 'Failed to send password reset email.', 400);
+    }
+
+    return email;
+  },
+
+  async completePasswordReset(newPassword: string): Promise<void> {
+    if (!newPassword || newPassword.length < 6) {
+      throw createServiceError('Password must be at least 6 characters long.', 400);
+    }
+    if (!/[a-zA-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      throw createServiceError('Password must include at least one letter and one number.', 400);
+    }
+
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      throw createServiceError(error.message || 'Failed to reset password. Your reset link may have expired.', 400);
+    }
   },
 
   async login(data: LoginData): Promise<AuthResponse> {
@@ -146,7 +260,12 @@ export const authService = {
     if (signInError || !signInData.user) {
       const msg = signInError?.message || '';
       if (msg.toLowerCase().includes('email not confirmed')) {
-        throw createServiceError('Please confirm your email address before logging in.', 401);
+        const err = createServiceError(
+          `Your email (${email}) is not verified yet. Please check your KPRCAS inbox for the verification link.`,
+          401
+        ) as Error & { unverifiedEmail?: string; response: any };
+        err.unverifiedEmail = email;
+        throw err;
       }
       throw createServiceError('Invalid username or password. Please try again.', 401);
     }

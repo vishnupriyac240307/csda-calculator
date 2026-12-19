@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { academicService } from '../services/academicService';
-import { OverallAcademicSummary, SemesterCalculationResult } from '../types';
+import { OverallAcademicSummary, SemesterCalculationResult, StudentBatchStats } from '../types';
 import { initialCurriculum } from '../data/curriculum';
 import { calculateTotalCurriculumCredits } from '../data/curriculum';
 import { calculateOverallSummary, calculateSemesterResults } from '../utils/calculation';
@@ -10,6 +10,8 @@ import { getYearFromRollNumber } from '../utils/yearCategory';
 import { DashboardCard } from '../components/DashboardCard';
 import { SemesterCard } from '../components/SemesterCard';
 import { PerformanceChart } from '../components/PerformanceChart';
+import { CategoryBreakdownChart } from '../components/CategoryBreakdownChart';
+import { BatchRankBadges } from '../components/BatchRankBadges';
 import { SemesterSummary } from '../components/SemesterSummary';
 import { CgpaDashboardBanner } from '../components/CgpaDashboardBanner';
 import {
@@ -31,17 +33,22 @@ export const DashboardPage: React.FC = () => {
 
   const [summary, setSummary] = useState<OverallAcademicSummary | null>(null);
   const [semesterResults, setSemesterResults] = useState<SemesterCalculationResult[]>([]);
+  const [batchStats, setBatchStats] = useState<StudentBatchStats | null>(null);
 
   useEffect(() => {
     const fetchAcademicData = async () => {
       try {
         setLoading(true);
         setError(null);
-        const res = await academicService.getAllAcademicRecords();
+        const [res, bStats] = await Promise.all([
+          academicService.getAllAcademicRecords(),
+          academicService.getBatchStats().catch(() => null)
+        ]);
         if (res.success && res.data) {
           setSummary(res.data.overallSummary);
           setSemesterResults(res.data.semesterResults);
         }
+        setBatchStats(bStats);
       } catch (err: any) {
         console.error('Failed to load academic records', err);
         // Fallback to local default calculation if network glitch
@@ -214,8 +221,14 @@ export const DashboardPage: React.FC = () => {
         </Link>
       </div>
 
-      {/* Performance Chart */}
-      <PerformanceChart semesters={semesterResults} />
+      {/* Batch-Synced KPR Rank Badges */}
+      <BatchRankBadges batchStats={batchStats} summary={summary} />
+
+      {/* Performance & Category Breakdown Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <PerformanceChart semesters={semesterResults} />
+        <CategoryBreakdownChart semesters={semesterResults} />
+      </div>
 
       {/* 6 Semester Cards Grid */}
       <div>
