@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { supabase } from '../lib/supabase';
-import { AdminStudentMarksheet, MarksheetRecord } from '../types';
+import { AdminStudentMarksheet, MarksheetRecord, MarksheetVerificationStatus } from '../types';
 import { createServiceError, requireCurrentUserId } from './supabaseHelpers';
 import { getYearFromRollNumber } from '../utils/yearCategory';
 
@@ -13,6 +13,9 @@ const ALLOWED_MIME_TYPES = new Set([
 ]);
 
 function mapMarksheetRow(row: any): MarksheetRecord {
+  const statusRaw = row.verification_status;
+  const verificationStatus: MarksheetVerificationStatus =
+    statusRaw === 'verified' || statusRaw === 'reupload_needed' ? statusRaw : 'pending';
   return {
     id: row.id,
     studentId: row.student_id,
@@ -22,7 +25,10 @@ function mapMarksheetRow(row: any): MarksheetRecord {
     mimeType: row.mime_type,
     fileSize: Number(row.file_size),
     uploadedAt: row.uploaded_at,
-    updatedAt: row.updated_at
+    updatedAt: row.updated_at,
+    verificationStatus,
+    adminRemark: row.admin_remark || '',
+    verifiedAt: row.verified_at || null
   };
 }
 
@@ -90,6 +96,32 @@ export const marksheetService = {
     return mapMarksheetRow(data.marksheet);
   },
 
+  async verifyMarksheet(
+    marksheetId: string,
+    status: MarksheetVerificationStatus,
+    remark = ''
+  ): Promise<MarksheetRecord> {
+    const { data, error } = await supabase.functions.invoke('marksheet-drive', {
+      body: {
+        action: 'verify',
+        marksheetId,
+        status,
+        remark
+      }
+    });
+
+    if (error) {
+      const msg = await extractFnErrorMessage(error, 'Failed to update marksheet verification.');
+      throw createServiceError(msg, 400);
+    }
+
+    if (!data?.success || !data?.marksheet) {
+      throw createServiceError(data?.message || 'Failed to update marksheet verification.', 400);
+    }
+
+    return mapMarksheetRow(data.marksheet);
+  },
+
   async deleteMarksheet(semesterNumber: number): Promise<void> {
     const { data, error } = await supabase.functions.invoke('marksheet-drive', {
       body: {
@@ -132,7 +164,7 @@ export const marksheetService = {
     const { data, error } = await supabase
       .from('marksheets')
       .select(
-        'id, student_id, semester_number, file_name, file_path, mime_type, file_size, uploaded_at, updated_at, profiles:student_id (full_name, register_number, college_email)'
+        'id, student_id, semester_number, file_name, file_path, mime_type, file_size, uploaded_at, updated_at, verification_status, admin_remark, verified_at, profiles:student_id (full_name, register_number, college_email)'
       )
       .order('uploaded_at', { ascending: false });
 

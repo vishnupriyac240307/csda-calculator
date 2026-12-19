@@ -1,7 +1,8 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { OverallAcademicSummary, SemesterCalculationResult } from '../types';
-import { Award, CheckCircle2 } from 'lucide-react';
+import { Award, CheckCircle2, Sparkles } from 'lucide-react';
+import { getDegreeClassification } from '../utils/classification';
 
 interface CgpaDashboardBannerProps {
   summary: OverallAcademicSummary;
@@ -36,6 +37,8 @@ export const CgpaDashboardBanner: React.FC<CgpaDashboardBannerProps> = ({ summar
       }
     );
   });
+
+  const classification = getDegreeClassification(summary.cgpa);
 
   return (
     <div className="bg-[#0b1329] border border-blue-900/60 rounded-3xl p-6 sm:p-8 shadow-xl text-white">
@@ -76,7 +79,28 @@ export const CgpaDashboardBanner: React.FC<CgpaDashboardBannerProps> = ({ summar
             </span>
           </div>
 
-          <div className="text-slate-400 text-xs font-medium mt-3.5">
+          {classification && (
+            <div className="mt-3">
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wide border ${
+                  classification.tier === 'distinction'
+                    ? 'bg-amber-950/80 text-amber-300 border-amber-500/50'
+                    : classification.tier === 'first'
+                    ? 'bg-indigo-950/80 text-indigo-300 border-indigo-500/50'
+                    : classification.tier === 'second'
+                    ? 'bg-sky-950/80 text-sky-300 border-sky-500/50'
+                    : classification.tier === 'pass'
+                    ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50'
+                    : 'bg-rose-950/80 text-rose-300 border-rose-500/50'
+                }`}
+              >
+                <Sparkles className="w-3 h-3" />
+                <span>{classification.label}</span>
+              </span>
+            </div>
+          )}
+
+          <div className="text-slate-400 text-xs font-medium mt-3">
             Credits Completed: <span className="text-slate-200 font-bold">{summary.completedCredits}</span>
           </div>
         </div>

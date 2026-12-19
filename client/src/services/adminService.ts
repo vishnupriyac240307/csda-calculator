@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase';
 import { calculateTotalCurriculumCredits, getSemesterSubjects } from '../data/curriculum';
 import { calculateOverallSummary, calculateSemesterResults } from '../utils/calculation';
 import {
+  AdminAuditLogEntry,
   AdminPerformanceResponse,
   AdminStats,
   SemesterCalculationResult,
@@ -11,6 +12,20 @@ import {
 } from '../types';
 import { buildMergedCurriculum, createServiceError, getSubjectMapping } from './supabaseHelpers';
 import { getYearFromRollNumber } from '../utils/yearCategory';
+
+async function extractFnErrorMessage(fnError: any, fallback: string): Promise<string> {
+  let msg = fnError?.message || fallback;
+  try {
+    const ctx = fnError?.context;
+    if (ctx && typeof ctx.json === 'function') {
+      const errBody = await ctx.json();
+      if (errBody?.message) msg = errBody.message;
+    }
+  } catch {
+    // ignore
+  }
+  return msg;
+}
 
 export const adminService = {
   async getStudentsPerformance(): Promise<AdminPerformanceResponse> {
@@ -95,9 +110,11 @@ export const adminService = {
         fullName: p.full_name,
         rollNumber: p.register_number,
         yearCategory: getYearFromRollNumber(p.register_number),
+        accountStatus: p.account_status === 'suspended' ? 'suspended' : 'active',
         email,
         username: p.username || fallbackUsername,
         semesters: semestersMap,
+        semesterDetails: semesterResults,
         cgpa: overall.cgpa,
         displayCgpa: overall.displayCgpa,
         completedCredits: overall.completedCredits,
@@ -128,5 +145,70 @@ export const adminService = {
       stats,
       students
     };
+  },
+
+  async getAuditLogs(limit = 150): Promise<AdminAuditLogEntry[]> {
+    const [logsRes, mapping, profilesRes] = await Promise.all([
+      supabase
+        .from('audit_logs')
+        .select('id, student_id, subject_id, old_marks, new_marks, action, changed_at, created_at')
+        .order('changed_at', { ascending: false })
+        .limit(limit),
+      getSubjectMapping(),
+      supabase.from('profiles').select('id, full_name, register_number')
+    ]);
+
+    if (logsRes.error) {
+      throw createServiceError(logsRes.error.message || 'Failed to load audit logs.', 403);
+    }
+
+    const profileMap = new Map<string, { full_name: string; register_number: string }>();
+    for (const p of profilesRes.data || []) {
+      profileMap.set(p.id, p);
+    }
+
+    const subjectMap = new Map(mapping.dbSubjects.map((s) => [s.id, s]));
+
+    return (logsRes.data || []).map((row: any) => {
+      const prof = row.student_id ? profileMap.get(row.student_id) : null;
+      const sub = row.subject_id ? subjectMap.get(row.subject_id) : null;
+      return {
+        id: row.id,
+        studentId: row.student_id,
+        studentName: prof?.full_name || 'Student',
+        rollNumber: prof?.register_number || 'N/A',
+        subjectName: sub?.subject_name || 'Subject',
+        subjectCode: sub?.code || 'CSDA',
+        semesterNumber: sub ? sub.semester_number || sub.semester_id : null,
+        oldMarks: row.old_marks !== null && row.old_marks !== undefined ? Number(row.old_marks) : null,
+        newMarks: row.new_marks !== null && row.new_marks !== undefined ? Number(row.new_marks) : null,
+        action: row.action,
+        changedAt: row.changed_at || row.created_at
+      };
+    });
+  },
+
+  async toggleStudentStatus(studentId: string, status: 'active' | 'suspended'): Promise<void> {
+    const { data, error } = await supabase.functions.invoke('admin-actions', {
+      body: { action: 'toggle-status', studentId, status }
+    });
+    if (error) {
+      throw createServiceError(await extractFnErrorMessage(error, 'Failed to update student status.'), 400);
+    }
+    if (!data?.success) {
+      throw createServiceError(data?.message || 'Failed to update student status.', 400);
+    }
+  },
+
+  async deleteStudentAccount(studentId: string): Promise<void> {
+    const { data, error } = await supabase.functions.invoke('admin-actions', {
+      body: { action: 'delete-student', studentId }
+    });
+    if (error) {
+      throw createServiceError(await extractFnErrorMessage(error, 'Failed to delete student account.'), 400);
+    }
+    if (!data?.success) {
+      throw createServiceError(data?.message || 'Failed to delete student account.', 400);
+    }
   }
 };

@@ -9,6 +9,9 @@ import {
   Image as ImageIcon,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
+  Clock,
+  ShieldCheck,
   Loader2,
   FolderOpen
 } from 'lucide-react';
@@ -244,16 +247,43 @@ export const MarksheetDrivePage: React.FC = () => {
                       Semester {sem} Marksheet
                     </h2>
                     {doc ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                        <span>Uploaded</span>
-                      </span>
+                      <>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                          <span>Uploaded</span>
+                        </span>
+                        {doc.verificationStatus === 'verified' && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+                            <ShieldCheck className="w-3 h-3 text-teal-600" />
+                            <span>Verified by Admin</span>
+                          </span>
+                        )}
+                        {doc.verificationStatus === 'pending' && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                            <Clock className="w-3 h-3 text-amber-600" />
+                            <span>Pending Review</span>
+                          </span>
+                        )}
+                        {doc.verificationStatus === 'reupload_needed' && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                            <AlertTriangle className="w-3 h-3 text-rose-600" />
+                            <span>Re-upload Needed</span>
+                          </span>
+                        )}
+                      </>
                     ) : (
                       <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200">
                         Not Uploaded
                       </span>
                     )}
                   </div>
+
+                  {doc && doc.verificationStatus === 'reupload_needed' && (
+                    <div className="mt-1.5 px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                      <span className="font-bold">Admin Remark:</span>{' '}
+                      {doc.adminRemark || 'Please re-upload a clearer marksheet copy.'}
+                    </div>
+                  )}
 
                   {doc ? (
                     <div className="flex items-center gap-2 text-xs text-slate-500 flex-wrap font-mono">

@@ -1,8 +1,17 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { adminService } from '../services/adminService';
 import { marksheetService, formatFileSize } from '../services/marksheetService';
-import { StudentAdminData, AdminStats, AdminStudentMarksheet, StudentYearCategory } from '../types';
+import {
+  StudentAdminData,
+  AdminStats,
+  AdminStudentMarksheet,
+  StudentYearCategory,
+  MarksheetVerificationStatus
+} from '../types';
 import { MarksheetPreviewModal } from '../components/MarksheetPreviewModal';
+import { AdminStudentMarksModal } from '../components/AdminStudentMarksModal';
+import { AdminAnalyticsTab } from '../components/AdminAnalyticsTab';
+import { AdminAuditLogsTab } from '../components/AdminAuditLogsTab';
 import {
   Users,
   Award,
@@ -16,18 +25,28 @@ import {
   MinusCircle,
   Loader2,
   ShieldAlert,
+  ShieldCheck,
   GraduationCap,
   FolderOpen,
   FileText,
   Image as ImageIcon,
   Eye,
   X,
-  Download
+  Download,
+  BarChart3,
+  History,
+  BookOpen,
+  AlertTriangle,
+  Ban,
+  UserCheck,
+  Trash2
 } from 'lucide-react';
 
 type SortOption = 'gpa-desc' | 'gpa-asc' | 'alpha-asc' | 'roll-asc';
-type AdminTab = 'rankings' | 'documents';
+type AdminTab = 'rankings' | 'documents' | 'analytics' | 'audit';
 type YearFilter = 'all' | StudentYearCategory;
+type ComplianceFilter = 'all' | 'low-gpa' | 'missing-marksheets' | 'suspended';
+type DocStatusFilter = 'all' | MarksheetVerificationStatus;
 
 const YEAR_OPTIONS: { value: YearFilter; label: string; hint?: string }[] = [
   { value: 'all', label: 'All Years' },
@@ -45,6 +64,7 @@ export const AdminDashboardPage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<AdminTab>('rankings');
   const [yearFilter, setYearFilter] = useState<YearFilter>('all');
+  const [complianceFilter, setComplianceFilter] = useState<ComplianceFilter>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [sortOption, setSortOption] = useState<SortOption>('gpa-desc');
 
@@ -52,10 +72,13 @@ export const AdminDashboardPage: React.FC = () => {
   const [docSearchTerm, setDocSearchTerm] = useState('');
   const [docSemesterFilter, setDocSemesterFilter] = useState<number | 'all'>('all');
   const [docYearFilter, setDocYearFilter] = useState<YearFilter>('all');
+  const [docStatusFilter, setDocStatusFilter] = useState<DocStatusFilter>('all');
   const [exportingZip, setExportingZip] = useState(false);
   const [zipProgress, setZipProgress] = useState<{ done: number; total: number } | null>(null);
   const [selectedStudentForDocs, setSelectedStudentForDocs] = useState<StudentAdminData | null>(null);
+  const [selectedStudentForMarks, setSelectedStudentForMarks] = useState<StudentAdminData | null>(null);
   const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
+  const [previewSourceDoc, setPreviewSourceDoc] = useState<AdminStudentMarksheet | null>(null);
   const [previewDoc, setPreviewDoc] = useState<{
     fileName: string;
     mimeType: string;
@@ -63,6 +86,17 @@ export const AdminDashboardPage: React.FC = () => {
     semesterNumber: number;
     studentLabel?: string;
     signedUrl: string;
+  } | null>(null);
+
+  // Verification & Account management state
+  const [verifyingDocId, setVerifyingDocId] = useState<string | null>(null);
+  const [reuploadModalDoc, setReuploadModalDoc] = useState<AdminStudentMarksheet | null>(null);
+  const [reuploadRemark, setReuploadRemark] = useState('');
+  const [busyStudentActionId, setBusyStudentActionId] = useState<string | null>(null);
+  const [deleteConfirmStudent, setDeleteConfirmStudent] = useState<StudentAdminData | null>(null);
+  const [actionFeedback, setActionFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
   } | null>(null);
 
   useEffect(() => {
@@ -164,6 +198,9 @@ export const AdminDashboardPage: React.FC = () => {
       if (docSemesterFilter !== 'all' && doc.semesterNumber !== docSemesterFilter) {
         return false;
       }
+      if (docStatusFilter !== 'all' && doc.verificationStatus !== docStatusFilter) {
+        return false;
+      }
       if (docSearchTerm.trim()) {
         const term = docSearchTerm.toLowerCase().trim();
         return (
@@ -175,12 +212,118 @@ export const AdminDashboardPage: React.FC = () => {
       }
       return true;
     });
-  }, [allMarksheets, docSearchTerm, docSemesterFilter, docYearFilter]);
+  }, [allMarksheets, docSearchTerm, docSemesterFilter, docYearFilter, docStatusFilter]);
+
+  const pendingDocsCount = useMemo(
+    () => allMarksheets.filter((d) => d.verificationStatus === 'pending').length,
+    [allMarksheets]
+  );
+
+  const handleVerifyDoc = async (
+    doc: AdminStudentMarksheet,
+    status: MarksheetVerificationStatus,
+    remark = ''
+  ) => {
+    try {
+      setVerifyingDocId(doc.id);
+      setActionFeedback(null);
+      const updated = await marksheetService.verifyMarksheet(doc.id, status, remark);
+      setAllMarksheets((prev) =>
+        prev.map((m) =>
+          m.id === doc.id
+            ? {
+                ...m,
+                verificationStatus: updated.verificationStatus,
+                adminRemark: updated.adminRemark,
+                verifiedAt: updated.verifiedAt
+              }
+            : m
+        )
+      );
+      setPreviewSourceDoc((prev) =>
+        prev && prev.id === doc.id
+          ? {
+              ...prev,
+              verificationStatus: updated.verificationStatus,
+              adminRemark: updated.adminRemark,
+              verifiedAt: updated.verifiedAt
+            }
+          : prev
+      );
+      setReuploadModalDoc(null);
+      setReuploadRemark('');
+      setActionFeedback({
+        type: 'success',
+        text:
+          status === 'verified'
+            ? `Verified Semester ${doc.semesterNumber} marksheet for ${doc.rollNumber}.`
+            : `Flagged Semester ${doc.semesterNumber} marksheet (${doc.rollNumber}) for re-upload.`
+      });
+    } catch (err: any) {
+      setActionFeedback({
+        type: 'error',
+        text: err.message || 'Failed to update marksheet verification status.'
+      });
+    } finally {
+      setVerifyingDocId(null);
+    }
+  };
+
+  const handleToggleStudentStatus = async (student: StudentAdminData) => {
+    const nextStatus = student.accountStatus === 'suspended' ? 'active' : 'suspended';
+    try {
+      setBusyStudentActionId(student.id);
+      setActionFeedback(null);
+      await adminService.toggleStudentStatus(student.id, nextStatus);
+      setStudents((prev) =>
+        prev.map((s) => (s.id === student.id ? { ...s, accountStatus: nextStatus } : s))
+      );
+      setActionFeedback({
+        type: 'success',
+        text:
+          nextStatus === 'suspended'
+            ? `${student.fullName} (${student.rollNumber}) has been suspended.`
+            : `${student.fullName} (${student.rollNumber}) has been reactivated.`
+      });
+    } catch (err: any) {
+      setActionFeedback({
+        type: 'error',
+        text: err.message || 'Failed to update student account status.'
+      });
+    } finally {
+      setBusyStudentActionId(null);
+    }
+  };
+
+  const handleConfirmDeleteStudent = async () => {
+    if (!deleteConfirmStudent) return;
+    const target = deleteConfirmStudent;
+    try {
+      setBusyStudentActionId(target.id);
+      setActionFeedback(null);
+      await adminService.deleteStudentAccount(target.id);
+      setStudents((prev) => prev.filter((s) => s.id !== target.id));
+      setAllMarksheets((prev) => prev.filter((m) => m.studentId !== target.id));
+      setDeleteConfirmStudent(null);
+      setActionFeedback({
+        type: 'success',
+        text: `Deleted student account for ${target.fullName} (${target.rollNumber}).`
+      });
+    } catch (err: any) {
+      setActionFeedback({
+        type: 'error',
+        text: err.message || 'Failed to delete student account.'
+      });
+    } finally {
+      setBusyStudentActionId(null);
+    }
+  };
 
   const handleOpenDocument = async (doc: AdminStudentMarksheet) => {
     try {
       setPreviewLoadingId(doc.id);
       const signedUrl = await marksheetService.getSignedUrl(doc.filePath);
+      setPreviewSourceDoc(doc);
       setPreviewDoc({
         fileName: doc.fileName,
         mimeType: doc.mimeType,
@@ -203,6 +346,21 @@ export const AdminDashboardPage: React.FC = () => {
     // Year filter (24CSD = 3rd Year, 25CSD = 2nd Year, 26CSD = 1st Year)
     if (yearFilter !== 'all') {
       result = result.filter((s) => s.yearCategory === yearFilter);
+    }
+
+    // Compliance filter
+    if (complianceFilter === 'low-gpa') {
+      result = result.filter((s) => s.cgpa !== null && s.cgpa < 6.5);
+    } else if (complianceFilter === 'missing-marksheets') {
+      result = result.filter((s) => {
+        const docs = marksheetsByStudent.get(s.id) || [];
+        const docSems = new Set(docs.map((d) => d.semesterNumber));
+        return s.semesterDetails.some(
+          (sem) => sem.status === 'Completed' && !docSems.has(sem.semester)
+        );
+      });
+    } else if (complianceFilter === 'suspended') {
+      result = result.filter((s) => s.accountStatus === 'suspended');
     }
 
     // Search filter
@@ -241,7 +399,7 @@ export const AdminDashboardPage: React.FC = () => {
     });
 
     return result;
-  }, [students, yearFilter, searchTerm, sortOption]);
+  }, [students, yearFilter, complianceFilter, marksheetsByStudent, searchTerm, sortOption]);
 
   // Export to Excel (CSV with UTF-8 BOM for Microsoft Excel compatibility)
   const handleExportExcel = () => {
@@ -512,7 +670,7 @@ export const AdminDashboardPage: React.FC = () => {
       )}
 
       {/* Filter and Sorting Controls / Tab Switcher (Hidden in Print) */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-3 no-print">
+      <div className="flex items-center gap-2 flex-wrap border-b border-slate-200 pb-3 no-print">
         <button
           onClick={() => setActiveTab('rankings')}
           className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
@@ -542,8 +700,56 @@ export const AdminDashboardPage: React.FC = () => {
           >
             {allMarksheets.length}
           </span>
+          {pendingDocsCount > 0 && (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+              {pendingDocsCount} pending
+            </span>
+          )}
+        </button>
+
+        <button
+          onClick={() => setActiveTab('analytics')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+            activeTab === 'analytics'
+              ? 'bg-csda-600 text-white shadow-sm'
+              : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+          }`}
+        >
+          <BarChart3 className="w-4 h-4" />
+          <span>Subject Analytics</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('audit')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+            activeTab === 'audit'
+              ? 'bg-csda-600 text-white shadow-sm'
+              : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+          }`}
+        >
+          <History className="w-4 h-4" />
+          <span>Audit Logs</span>
         </button>
       </div>
+
+      {actionFeedback && (
+        <div
+          className={`px-4 py-3 rounded-xl border text-xs sm:text-sm font-semibold flex items-center justify-between gap-3 no-print ${
+            actionFeedback.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800'
+          }`}
+        >
+          <span>{actionFeedback.text}</span>
+          <button
+            type="button"
+            onClick={() => setActionFeedback(null)}
+            className="p-1 rounded-lg hover:bg-black/5"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {activeTab === 'rankings' ? (
         <>
@@ -591,6 +797,29 @@ export const AdminDashboardPage: React.FC = () => {
                   );
                 })}
               </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap pt-1 pb-3 border-b border-slate-100">
+              <span className="text-xs font-bold text-slate-500 mr-1">Compliance:</span>
+              {[
+                { id: 'all' as ComplianceFilter, label: 'All Students' },
+                { id: 'low-gpa' as ComplianceFilter, label: 'CGPA < 6.50 Alert' },
+                { id: 'missing-marksheets' as ComplianceFilter, label: 'Missing Completed Marksheets' },
+                { id: 'suspended' as ComplianceFilter, label: 'Suspended Accounts' }
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setComplianceFilter(opt.id)}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${
+                    complianceFilter === opt.id
+                      ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
 
             <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
@@ -693,12 +922,13 @@ export const AdminDashboardPage: React.FC = () => {
                 <th className="px-2 sm:px-4 py-3 sm:py-3.5 text-center">Credits</th>
                 <th className="px-2 sm:px-4 py-3 sm:py-3.5 text-center">Status</th>
                 <th className="px-2 sm:px-4 py-3 sm:py-3.5 text-center no-print">Marksheets</th>
+                <th className="px-2 sm:px-4 py-3 sm:py-3.5 text-center no-print">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-mono text-xs">
               {processedStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="px-6 py-8 text-center text-slate-400 font-sans">
+                  <td colSpan={14} className="px-6 py-8 text-center text-slate-400 font-sans">
                     No student records found matching your search.
                   </td>
                 </tr>
@@ -739,8 +969,15 @@ export const AdminDashboardPage: React.FC = () => {
 
                       {/* Student Name & Email */}
                       <td className="px-3 sm:px-4 py-3 font-sans">
-                        <div className="font-bold text-slate-900 text-xs sm:text-sm">
-                          {student.fullName}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-slate-900 text-xs sm:text-sm">
+                            {student.fullName}
+                          </span>
+                          {student.accountStatus === 'suspended' && (
+                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200">
+                              Suspended
+                            </span>
+                          )}
                         </div>
                         <div className="text-[11px] text-slate-400 font-mono truncate max-w-[180px] print:max-w-none print:whitespace-normal print:break-all">
                           {student.email}
@@ -834,21 +1071,79 @@ export const AdminDashboardPage: React.FC = () => {
                       <td className="px-3 py-3 text-center font-sans no-print">
                         {(() => {
                           const docs = marksheetsByStudent.get(student.id) || [];
+                          const docSems = new Set(docs.map((d) => d.semesterNumber));
+                          const missingCompleted = student.semesterDetails.some(
+                            (sem) => sem.status === 'Completed' && !docSems.has(sem.semester)
+                          );
                           return (
-                            <button
-                              type="button"
-                              onClick={() => setSelectedStudentForDocs(student)}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
-                                docs.length > 0
-                                  ? 'bg-csda-50 text-csda-700 border-csda-200 hover:bg-csda-100'
-                                  : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
-                              }`}
-                            >
-                              <FolderOpen className="w-3 h-3" />
-                              <span>{docs.length}/6</span>
-                            </button>
+                            <div className="inline-flex flex-col items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedStudentForDocs(student)}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                                  docs.length > 0
+                                    ? 'bg-csda-50 text-csda-700 border-csda-200 hover:bg-csda-100'
+                                    : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
+                                }`}
+                              >
+                                <FolderOpen className="w-3 h-3" />
+                                <span>{docs.length}/6</span>
+                              </button>
+                              {missingCompleted && (
+                                <span
+                                  className="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200"
+                                  title="Completed semester without uploaded marksheet"
+                                >
+                                  Missing Doc
+                                </span>
+                              )}
+                            </div>
                           );
                         })()}
+                      </td>
+
+                      {/* Read-only Marks View & Account Controls (NO Mark Editing) */}
+                      <td className="px-3 py-3 text-center font-sans no-print">
+                        <div className="inline-flex items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedStudentForMarks(student)}
+                            title="View Subject Marks (Read-Only)"
+                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-csda-100 text-slate-700 hover:text-csda-700 transition-colors"
+                          >
+                            <BookOpen className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleStudentStatus(student)}
+                            disabled={busyStudentActionId === student.id}
+                            title={
+                              student.accountStatus === 'suspended'
+                                ? 'Reactivate Student Account'
+                                : 'Suspend Student Account'
+                            }
+                            className={`p-1.5 rounded-lg transition-colors disabled:opacity-50 ${
+                              student.accountStatus === 'suspended'
+                                ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
+                                : 'bg-amber-50 hover:bg-amber-100 text-amber-700'
+                            }`}
+                          >
+                            {student.accountStatus === 'suspended' ? (
+                              <UserCheck className="w-3.5 h-3.5" />
+                            ) : (
+                              <Ban className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteConfirmStudent(student)}
+                            disabled={busyStudentActionId === student.id}
+                            title="Delete Student Account"
+                            className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors disabled:opacity-50"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -859,6 +1154,14 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       </div>
         </>
+      ) : activeTab === 'analytics' ? (
+        <AdminAnalyticsTab
+          students={students}
+          allMarksheets={allMarksheets}
+          onViewStudentMarks={(s) => setSelectedStudentForMarks(s)}
+        />
+      ) : activeTab === 'audit' ? (
+        <AdminAuditLogsTab students={students} />
       ) : (
         /* Admin Uploaded Marksheets Document Explorer */
         <div className="space-y-4 no-print">
@@ -896,6 +1199,29 @@ export const AdminDashboardPage: React.FC = () => {
                   );
                 })}
               </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap pt-1 pb-3 border-b border-slate-100">
+              <span className="text-xs font-bold text-slate-500 mr-1">Compliance:</span>
+              {[
+                { id: 'all' as ComplianceFilter, label: 'All Students' },
+                { id: 'low-gpa' as ComplianceFilter, label: 'CGPA < 6.50 Alert' },
+                { id: 'missing-marksheets' as ComplianceFilter, label: 'Missing Completed Marksheets' },
+                { id: 'suspended' as ComplianceFilter, label: 'Suspended Accounts' }
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setComplianceFilter(opt.id)}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${
+                    complianceFilter === opt.id
+                      ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
 
             <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
@@ -957,6 +1283,29 @@ export const AdminDashboardPage: React.FC = () => {
                 </button>
               </div>
             </div>
+
+            <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-slate-100">
+              <span className="text-xs font-bold text-slate-500 mr-1">Verification Status:</span>
+              {[
+                { value: 'all' as DocStatusFilter, label: 'All Docs' },
+                { value: 'pending' as DocStatusFilter, label: 'Pending Review' },
+                { value: 'verified' as DocStatusFilter, label: 'Verified' },
+                { value: 'reupload_needed' as DocStatusFilter, label: 'Re-upload Needed' }
+              ].map((st) => (
+                <button
+                  key={st.value}
+                  type="button"
+                  onClick={() => setDocStatusFilter(st.value)}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${
+                    docStatusFilter === st.value
+                      ? 'bg-csda-600 text-white border-csda-600 shadow-sm'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -969,8 +1318,8 @@ export const AdminDashboardPage: React.FC = () => {
                     <th className="px-4 py-3.5 text-center">Semester</th>
                     <th className="px-4 py-3.5">Uploaded File</th>
                     <th className="px-4 py-3.5 text-center">Size</th>
-                    <th className="px-4 py-3.5 text-center">Uploaded On</th>
-                    <th className="px-4 py-3.5 text-center">Document</th>
+                    <th className="px-4 py-3.5 text-center">Verification</th>
+                    <th className="px-4 py-3.5 text-center">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs">
@@ -984,6 +1333,7 @@ export const AdminDashboardPage: React.FC = () => {
                     filteredDocuments.map((doc) => {
                       const isPdf = doc.mimeType === 'application/pdf';
                       const isOpening = previewLoadingId === doc.id;
+                      const isVerifying = verifyingDocId === doc.id;
                       return (
                         <tr key={doc.id} className="hover:bg-slate-50/80 transition-colors">
                           <td className="px-4 py-3 font-mono font-bold text-slate-900">
@@ -1005,31 +1355,94 @@ export const AdminDashboardPage: React.FC = () => {
                               ) : (
                                 <ImageIcon className="w-4 h-4 text-blue-500 flex-shrink-0" />
                               )}
-                              <span className="truncate max-w-[240px]" title={doc.fileName}>
+                              <span className="truncate max-w-[220px]" title={doc.fileName}>
                                 {doc.fileName}
                               </span>
+                            </div>
+                            <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                              Uploaded {new Date(doc.uploadedAt).toLocaleDateString()}
                             </div>
                           </td>
                           <td className="px-4 py-3 text-center font-mono text-slate-600">
                             {formatFileSize(doc.fileSize)}
                           </td>
-                          <td className="px-4 py-3 text-center font-mono text-slate-500">
-                            {new Date(doc.uploadedAt).toLocaleDateString()}
+                          <td className="px-4 py-3 text-center">
+                            <div className="inline-flex flex-col items-center gap-1">
+                              {doc.verificationStatus === 'verified' && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                                  <ShieldCheck className="w-3 h-3 text-teal-600" />
+                                  Verified
+                                </span>
+                              )}
+                              {doc.verificationStatus === 'pending' && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                  <Clock className="w-3 h-3 text-amber-600" />
+                                  Pending
+                                </span>
+                              )}
+                              {doc.verificationStatus === 'reupload_needed' && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                  <AlertTriangle className="w-3 h-3 text-rose-600" />
+                                  Re-upload
+                                </span>
+                              )}
+                              {doc.verificationStatus === 'reupload_needed' && doc.adminRemark && (
+                                <span
+                                  className="text-[10px] text-rose-600 max-w-[160px] truncate"
+                                  title={doc.adminRemark}
+                                >
+                                  {doc.adminRemark}
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="px-4 py-3 text-center">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenDocument(doc)}
-                              disabled={isOpening}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-csda-600 hover:bg-csda-700 text-white text-xs font-bold shadow-xs transition-colors disabled:opacity-50"
-                            >
-                              {isOpening ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <Eye className="w-3.5 h-3.5" />
+                            <div className="inline-flex items-center gap-1.5 justify-center">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenDocument(doc)}
+                                disabled={isOpening}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-csda-600 hover:bg-csda-700 text-white text-xs font-bold shadow-xs transition-colors disabled:opacity-50"
+                              >
+                                {isOpening ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Eye className="w-3.5 h-3.5" />
+                                )}
+                                <span>View</span>
+                              </button>
+
+                              {doc.verificationStatus !== 'verified' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleVerifyDoc(doc, 'verified')}
+                                  disabled={isVerifying}
+                                  title="Approve / Verify Marksheet"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors disabled:opacity-50"
+                                >
+                                  {isVerifying ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <ShieldCheck className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>Verify</span>
+                                </button>
                               )}
-                              <span>View</span>
-                            </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReuploadModalDoc(doc);
+                                  setReuploadRemark(doc.adminRemark || '');
+                                }}
+                                disabled={isVerifying}
+                                title="Request Student Re-upload"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-colors disabled:opacity-50"
+                              >
+                                <AlertTriangle className="w-3.5 h-3.5" />
+                                <span>Flag</span>
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1072,7 +1485,24 @@ export const AdminDashboardPage: React.FC = () => {
                 return (
                   <div key={sem} className="px-6 py-3.5 flex items-center justify-between gap-4">
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-900">Semester {sem}</p>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-sm font-bold text-slate-900">Semester {sem}</p>
+                        {doc?.verificationStatus === 'verified' && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                            Verified
+                          </span>
+                        )}
+                        {doc?.verificationStatus === 'pending' && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                            Pending
+                          </span>
+                        )}
+                        {doc?.verificationStatus === 'reupload_needed' && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                            Re-upload Needed
+                          </span>
+                        )}
+                      </div>
                       {doc ? (
                         <p className="text-xs text-slate-500 truncate font-mono">
                           {doc.fileName} • {formatFileSize(doc.fileSize)}
@@ -1083,19 +1513,44 @@ export const AdminDashboardPage: React.FC = () => {
                     </div>
 
                     {doc ? (
-                      <button
-                        type="button"
-                        onClick={() => handleOpenDocument(doc)}
-                        disabled={Boolean(isOpening)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-csda-600 hover:bg-csda-700 text-white text-xs font-bold flex-shrink-0"
-                      >
-                        {isOpening ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Eye className="w-3.5 h-3.5" />
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenDocument(doc)}
+                          disabled={Boolean(isOpening)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-csda-600 hover:bg-csda-700 text-white text-xs font-bold"
+                        >
+                          {isOpening ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Eye className="w-3.5 h-3.5" />
+                          )}
+                          <span>View</span>
+                        </button>
+                        {doc.verificationStatus !== 'verified' && (
+                          <button
+                            type="button"
+                            onClick={() => handleVerifyDoc(doc, 'verified')}
+                            disabled={verifyingDocId === doc.id}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50"
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                            <span>Verify</span>
+                          </button>
                         )}
-                        <span>View</span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReuploadModalDoc(doc);
+                            setReuploadRemark(doc.adminRemark || '');
+                          }}
+                          disabled={verifyingDocId === doc.id}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold disabled:opacity-50"
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          <span>Flag</span>
+                        </button>
+                      </div>
                     ) : (
                       <span className="text-xs font-semibold text-slate-400 px-2.5 py-1 rounded-full bg-slate-100">
                         Missing
@@ -1109,8 +1564,185 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* Document Preview Modal */}
-      <MarksheetPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
+      {/* Read-Only Student Subject Marks Modal (NO Edit for Admin) */}
+      <AdminStudentMarksModal
+        student={selectedStudentForMarks}
+        onClose={() => setSelectedStudentForMarks(null)}
+      />
+
+      {/* Re-upload Remark Modal */}
+      {reuploadModalDoc && (
+        <div className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Request Marksheet Re-upload
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {reuploadModalDoc.studentName} ({reuploadModalDoc.rollNumber}) • Semester{' '}
+                  {reuploadModalDoc.semesterNumber}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReuploadModalDoc(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label
+                htmlFor="reupload-remark"
+                className="block text-xs font-bold text-slate-700 mb-1.5"
+              >
+                Reason / Admin Remark (shown to student)
+              </label>
+              <textarea
+                id="reupload-remark"
+                rows={3}
+                value={reuploadRemark}
+                onChange={(e) => setReuploadRemark(e.target.value)}
+                placeholder="e.g., Image is blurry / Semester 3 marks not clearly visible."
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setReuploadModalDoc(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleVerifyDoc(reuploadModalDoc, 'reupload_needed', reuploadRemark.trim())
+                }
+                disabled={verifyingDocId === reuploadModalDoc.id}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50"
+              >
+                {verifyingDocId === reuploadModalDoc.id && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                )}
+                <span>Send Re-upload Request</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Student Confirmation Modal */}
+      {deleteConfirmStudent && (
+        <div className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Delete Student Account?</h3>
+                <p className="text-xs text-slate-600 mt-1">
+                  This permanently deletes{' '}
+                  <strong>
+                    {deleteConfirmStudent.fullName} ({deleteConfirmStudent.rollNumber})
+                  </strong>
+                  , all saved marks, and uploaded marksheets. This action cannot be undone.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmStudent(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteStudent}
+                disabled={busyStudentActionId === deleteConfirmStudent.id}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50"
+              >
+                {busyStudentActionId === deleteConfirmStudent.id && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                )}
+                <span>Delete Permanently</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Document Preview Modal with Admin Verification Bar */}
+      <MarksheetPreviewModal
+        doc={previewDoc}
+        onClose={() => {
+          setPreviewDoc(null);
+          setPreviewSourceDoc(null);
+        }}
+        footerSlot={
+          previewSourceDoc ? (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs">
+                <span className="font-bold text-slate-600">Verification Status:</span>
+                {previewSourceDoc.verificationStatus === 'verified' && (
+                  <span className="px-2.5 py-0.5 rounded-full font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                    Verified
+                  </span>
+                )}
+                {previewSourceDoc.verificationStatus === 'pending' && (
+                  <span className="px-2.5 py-0.5 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                    Pending Review
+                  </span>
+                )}
+                {previewSourceDoc.verificationStatus === 'reupload_needed' && (
+                  <span className="px-2.5 py-0.5 rounded-full font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                    Re-upload Needed
+                    {previewSourceDoc.adminRemark ? `: ${previewSourceDoc.adminRemark}` : ''}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                {previewSourceDoc.verificationStatus !== 'verified' && (
+                  <button
+                    type="button"
+                    onClick={() => handleVerifyDoc(previewSourceDoc, 'verified')}
+                    disabled={verifyingDocId === previewSourceDoc.id}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50"
+                  >
+                    {verifyingDocId === previewSourceDoc.id ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                    )}
+                    <span>Approve / Verify</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReuploadModalDoc(previewSourceDoc);
+                    setReuploadRemark(previewSourceDoc.adminRemark || '');
+                  }}
+                  disabled={verifyingDocId === previewSourceDoc.id}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold disabled:opacity-50"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <span>Request Re-upload</span>
+                </button>
+              </div>
+            </div>
+          ) : undefined
+        }
+      />
 
       {/* Official Footnote Note for PDF/Print */}
       <div className="pt-4 border-t border-slate-200 text-xs text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2">

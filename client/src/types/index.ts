@@ -135,9 +135,11 @@ export interface StudentAdminData {
   fullName: string;
   rollNumber: string;
   yearCategory: StudentYearCategory;
+  accountStatus: 'active' | 'suspended';
   email: string;
   username: string;
   semesters: Record<number, StudentSemesterOverview>;
+  semesterDetails: SemesterCalculationResult[];
   cgpa: number | null;
   displayCgpa: string;
   completedCredits: number;
@@ -166,6 +168,8 @@ export interface AdminPerformanceResponse {
   students: StudentAdminData[];
 }
 
+export type MarksheetVerificationStatus = 'pending' | 'verified' | 'reupload_needed';
+
 export interface MarksheetRecord {
   id: string;
   studentId: string;
@@ -176,6 +180,9 @@ export interface MarksheetRecord {
   fileSize: number;
   uploadedAt: string;
   updatedAt: string;
+  verificationStatus: MarksheetVerificationStatus;
+  adminRemark: string;
+  verifiedAt?: string | null;
 }
 
 export interface AdminStudentMarksheet extends MarksheetRecord {
@@ -183,6 +190,20 @@ export interface AdminStudentMarksheet extends MarksheetRecord {
   rollNumber: string;
   yearCategory: StudentYearCategory;
   email: string;
+}
+
+export interface AdminAuditLogEntry {
+  id: string;
+  studentId: string | null;
+  studentName: string;
+  rollNumber: string;
+  subjectName: string;
+  subjectCode: string;
+  semesterNumber: number | null;
+  oldMarks: number | null;
+  newMarks: number | null;
+  action: string;
+  changedAt: string;
 }
 
 export interface StudentBatchStats {

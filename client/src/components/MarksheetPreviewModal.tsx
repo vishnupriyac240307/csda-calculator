@@ -14,9 +14,14 @@ interface PreviewDocInfo {
 interface MarksheetPreviewModalProps {
   doc: PreviewDocInfo | null;
   onClose: () => void;
+  footerSlot?: React.ReactNode;
 }
 
-export const MarksheetPreviewModal: React.FC<MarksheetPreviewModalProps> = ({ doc, onClose }) => {
+export const MarksheetPreviewModal: React.FC<MarksheetPreviewModalProps> = ({
+  doc,
+  onClose,
+  footerSlot,
+}) => {
   if (!doc) return null;
 
   const isPdf = doc.mimeType === 'application/pdf';
@@ -85,6 +90,12 @@ export const MarksheetPreviewModal: React.FC<MarksheetPreviewModalProps> = ({ do
             />
           )}
         </div>
+
+        {footerSlot && (
+          <div className="px-5 py-3.5 border-t border-slate-200 bg-white">
+            {footerSlot}
+          </div>
+        )}
       </div>
     </div>
   );

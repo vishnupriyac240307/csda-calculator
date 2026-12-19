@@ -2,7 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { academicService } from '../services/academicService';
-import { OverallAcademicSummary, SemesterCalculationResult, StudentBatchStats } from '../types';
+import { marksheetService } from '../services/marksheetService';
+import {
+  MarksheetRecord,
+  OverallAcademicSummary,
+  SemesterCalculationResult,
+  StudentBatchStats
+} from '../types';
 import { initialCurriculum } from '../data/curriculum';
 import { calculateTotalCurriculumCredits } from '../data/curriculum';
 import { calculateOverallSummary, calculateSemesterResults } from '../utils/calculation';
@@ -14,6 +20,8 @@ import { CategoryBreakdownChart } from '../components/CategoryBreakdownChart';
 import { BatchRankBadges } from '../components/BatchRankBadges';
 import { SemesterSummary } from '../components/SemesterSummary';
 import { CgpaDashboardBanner } from '../components/CgpaDashboardBanner';
+import { TargetCgpaPlanner } from '../components/TargetCgpaPlanner';
+import { SubjectHighlightsCard } from '../components/SubjectHighlightsCard';
 import {
   Award,
   BookOpen,
@@ -22,6 +30,9 @@ import {
   Settings,
   Calculator,
   FileText,
+  FolderOpen,
+  UploadCloud,
+  AlertTriangle,
   Loader2,
   AlertCircle
 } from 'lucide-react';
@@ -34,21 +45,24 @@ export const DashboardPage: React.FC = () => {
   const [summary, setSummary] = useState<OverallAcademicSummary | null>(null);
   const [semesterResults, setSemesterResults] = useState<SemesterCalculationResult[]>([]);
   const [batchStats, setBatchStats] = useState<StudentBatchStats | null>(null);
+  const [marksheets, setMarksheets] = useState<MarksheetRecord[]>([]);
 
   useEffect(() => {
     const fetchAcademicData = async () => {
       try {
         setLoading(true);
         setError(null);
-        const [res, bStats] = await Promise.all([
+        const [res, bStats, docs] = await Promise.all([
           academicService.getAllAcademicRecords(),
-          academicService.getBatchStats().catch(() => null)
+          academicService.getBatchStats().catch(() => null),
+          marksheetService.getMyMarksheets().catch(() => [] as MarksheetRecord[])
         ]);
         if (res.success && res.data) {
           setSummary(res.data.overallSummary);
           setSemesterResults(res.data.semesterResults);
         }
         setBatchStats(bStats);
+        setMarksheets(docs);
       } catch (err: any) {
         console.error('Failed to load academic records', err);
         // Fallback to local default calculation if network glitch
@@ -213,6 +227,17 @@ export const DashboardPage: React.FC = () => {
         </Link>
 
         <Link
+          to="/drive"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-csda-300 hover:text-csda-700 text-xs font-semibold shadow-sm transition-all whitespace-nowrap"
+        >
+          <FolderOpen className="w-4 h-4 text-indigo-600" />
+          <span>Marksheet Drive</span>
+          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+            {marksheets.length}/6
+          </span>
+        </Link>
+
+        <Link
           to="/settings"
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-csda-300 hover:text-csda-700 text-xs font-semibold shadow-sm transition-all whitespace-nowrap"
         >
@@ -221,6 +246,78 @@ export const DashboardPage: React.FC = () => {
         </Link>
       </div>
 
+      {/* Smart Marksheet & Verification Reminders */}
+      {(() => {
+        const reuploadNeededDocs = marksheets.filter(
+          (m) => m.verificationStatus === 'reupload_needed'
+        );
+        const uploadedSemSet = new Set(marksheets.map((m) => m.semesterNumber));
+        const missingCompletedSems = semesterResults
+          .filter((s) => s.status === 'Completed' && !uploadedSemSet.has(s.semester))
+          .map((s) => s.semester);
+
+        if (reuploadNeededDocs.length === 0 && missingCompletedSems.length === 0) {
+          return null;
+        }
+
+        return (
+          <div className="space-y-3">
+            {reuploadNeededDocs.map((doc) => (
+              <div
+                key={doc.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 shadow-sm"
+              >
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-bold text-rose-900">
+                      Semester {doc.semesterNumber} Marksheet Requires Re-upload
+                    </p>
+                    <p className="text-xs text-rose-700 mt-0.5">
+                      {doc.adminRemark
+                        ? `Admin Remark: "${doc.adminRemark}"`
+                        : 'Department admin flagged this marksheet for re-upload. Please upload a clearer copy.'}
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  to="/drive"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition-colors whitespace-nowrap self-start sm:self-center"
+                >
+                  <UploadCloud className="w-3.5 h-3.5" />
+                  <span>Fix in Drive</span>
+                </Link>
+              </div>
+            ))}
+
+            {missingCompletedSems.length > 0 && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 shadow-sm">
+                <div className="flex items-start gap-3">
+                  <UploadCloud className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-bold text-amber-900">
+                      Upload Missing Semester {missingCompletedSems.length === 1 ? 'Marksheet' : 'Marksheets'}
+                    </p>
+                    <p className="text-xs text-amber-700 mt-0.5">
+                      You have completed marks for{' '}
+                      {missingCompletedSems.map((s) => `Semester ${s}`).join(', ')}, but no official
+                      marksheet file is uploaded yet in your Drive.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  to="/drive"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition-colors whitespace-nowrap self-start sm:self-center"
+                >
+                  <FolderOpen className="w-3.5 h-3.5" />
+                  <span>Upload Now</span>
+                </Link>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       {/* Batch-Synced KPR Rank Badges */}
       <BatchRankBadges batchStats={batchStats} summary={summary} />
 
@@ -228,6 +325,12 @@ export const DashboardPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <PerformanceChart semesters={semesterResults} />
         <CategoryBreakdownChart semesters={semesterResults} />
+      </div>
+
+      {/* Target CGPA Planner & Strongest/Focus Subjects */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <TargetCgpaPlanner summary={summary} />
+        <SubjectHighlightsCard semesters={semesterResults} />
       </div>
 
       {/* 6 Semester Cards Grid */}
