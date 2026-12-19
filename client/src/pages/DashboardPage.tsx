@@ -21,7 +21,6 @@ import { BatchRankBadges } from '../components/BatchRankBadges';
 import { SemesterSummary } from '../components/SemesterSummary';
 import { CgpaDashboardBanner } from '../components/CgpaDashboardBanner';
 import { TargetCgpaPlanner } from '../components/TargetCgpaPlanner';
-import { SubjectHighlightsCard } from '../components/SubjectHighlightsCard';
 import {
   Award,
   BookOpen,
@@ -327,11 +326,8 @@ export const DashboardPage: React.FC = () => {
         <CategoryBreakdownChart semesters={semesterResults} />
       </div>
 
-      {/* Target CGPA Planner & Strongest/Focus Subjects */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <TargetCgpaPlanner summary={summary} />
-        <SubjectHighlightsCard semesters={semesterResults} />
-      </div>
+      {/* Target CGPA Planner */}
+      <TargetCgpaPlanner summary={summary} />
 
       {/* 6 Semester Cards Grid */}
       <div>
