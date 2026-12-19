@@ -10,8 +10,6 @@ import {
 } from '../types';
 import { MarksheetPreviewModal } from '../components/MarksheetPreviewModal';
 import { AdminStudentMarksModal } from '../components/AdminStudentMarksModal';
-import { AdminAnalyticsTab } from '../components/AdminAnalyticsTab';
-import { AdminAuditLogsTab } from '../components/AdminAuditLogsTab';
 import {
   Users,
   Award,
@@ -33,8 +31,6 @@ import {
   Eye,
   X,
   Download,
-  BarChart3,
-  History,
   BookOpen,
   AlertTriangle,
   Ban,
@@ -43,7 +39,7 @@ import {
 } from 'lucide-react';
 
 type SortOption = 'gpa-desc' | 'gpa-asc' | 'alpha-asc' | 'roll-asc';
-type AdminTab = 'rankings' | 'documents' | 'analytics' | 'audit';
+type AdminTab = 'rankings' | 'documents';
 type YearFilter = 'all' | StudentYearCategory;
 type ComplianceFilter = 'all' | 'low-gpa' | 'missing-marksheets' | 'suspended';
 type DocStatusFilter = 'all' | MarksheetVerificationStatus;
@@ -706,30 +702,6 @@ export const AdminDashboardPage: React.FC = () => {
             </span>
           )}
         </button>
-
-        <button
-          onClick={() => setActiveTab('analytics')}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-            activeTab === 'analytics'
-              ? 'bg-csda-600 text-white shadow-sm'
-              : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
-          }`}
-        >
-          <BarChart3 className="w-4 h-4" />
-          <span>Batch Analytics</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('audit')}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-            activeTab === 'audit'
-              ? 'bg-csda-600 text-white shadow-sm'
-              : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
-          }`}
-        >
-          <History className="w-4 h-4" />
-          <span>Audit Logs</span>
-        </button>
       </div>
 
       {actionFeedback && (
@@ -1154,14 +1126,6 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       </div>
         </>
-      ) : activeTab === 'analytics' ? (
-        <AdminAnalyticsTab
-          students={students}
-          allMarksheets={allMarksheets}
-          onViewStudentMarks={(s) => setSelectedStudentForMarks(s)}
-        />
-      ) : activeTab === 'audit' ? (
-        <AdminAuditLogsTab students={students} />
       ) : (
         /* Admin Uploaded Marksheets Document Explorer */
         <div className="space-y-4 no-print">
