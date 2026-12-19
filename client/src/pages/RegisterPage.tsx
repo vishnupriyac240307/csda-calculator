@@ -1,8 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/authService';
+import { cohortService, COHORT_UPDATED_EVENT } from '../services/cohortService';
 import {
+  CohortConfig,
+  formatRollRequirementMessage,
+  getActiveCohortConfig,
   getYearFromRollNumber,
   isValidCsdaRollNumber,
   isValidKprcasEmail
@@ -43,6 +47,17 @@ export const RegisterPage: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
   const [resendMessage, setResendMessage] = useState<string | null>(null);
+  const [cohort, setCohort] = useState<CohortConfig>(getActiveCohortConfig());
+
+  useEffect(() => {
+    cohortService.fetchCohortConfig().then(setCohort).catch(() => null);
+    const onCohortUpdate = (ev: Event) => {
+      const detail = (ev as CustomEvent<CohortConfig>).detail;
+      if (detail) setCohort(detail);
+    };
+    window.addEventListener(COHORT_UPDATED_EVENT, onCohortUpdate);
+    return () => window.removeEventListener(COHORT_UPDATED_EVENT, onCohortUpdate);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,10 +73,8 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
-    if (!isValidCsdaRollNumber(cleanRoll)) {
-      setErrorMessage(
-        'Roll number must start with 24CSD, 25CSD, or 26CSD followed by your roll digits (e.g. 24CSD066).'
-      );
+    if (!isValidCsdaRollNumber(cleanRoll, cohort)) {
+      setErrorMessage(formatRollRequirementMessage(cohort));
       return;
     }
 
@@ -246,7 +259,7 @@ export const RegisterPage: React.FC = () => {
                   Roll Number <span className="text-red-500">*</span>
                 </label>
                 {(() => {
-                  const yr = getYearFromRollNumber(formData.rollNumber);
+                  const yr = getYearFromRollNumber(formData.rollNumber, cohort);
                   if (yr === 'Other') return null;
                   return (
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-csda-50 text-csda-700 border border-csda-200">
@@ -260,16 +273,16 @@ export const RegisterPage: React.FC = () => {
                 <input
                   type="text"
                   required
-                  placeholder="24CSD066 / 25CSD001 / 26CSD001"
+                  placeholder={`${cohort.thirdYearPrefix}CSD066 / ${cohort.secondYearPrefix}CSD001 / ${cohort.firstYearPrefix}CSD001`}
                   value={formData.rollNumber}
                   onChange={(e) => setFormData({ ...formData, rollNumber: e.target.value.toUpperCase() })}
                   className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 font-mono uppercase focus:outline-none focus:ring-2 focus:ring-csda-500 focus:border-csda-500"
                 />
               </div>
               <p className="mt-1 text-[11px] text-slate-500">
-                Must start with <span className="font-mono font-semibold">24CSD</span> (3rd Yr),{' '}
-                <span className="font-mono font-semibold">25CSD</span> (2nd Yr), or{' '}
-                <span className="font-mono font-semibold">26CSD</span> (1st Yr) followed by numbers.
+                Must start with <span className="font-mono font-semibold">{cohort.thirdYearPrefix}CSD</span> (3rd Yr),{' '}
+                <span className="font-mono font-semibold">{cohort.secondYearPrefix}CSD</span> (2nd Yr), or{' '}
+                <span className="font-mono font-semibold">{cohort.firstYearPrefix}CSD</span> (1st Yr) followed by numbers.
               </p>
             </div>
 

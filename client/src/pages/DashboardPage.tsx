@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { academicService } from '../services/academicService';
 import { marksheetService } from '../services/marksheetService';
+import { cohortService } from '../services/cohortService';
 import {
   MarksheetRecord,
   OverallAcademicSummary,
@@ -54,7 +55,8 @@ export const DashboardPage: React.FC = () => {
         const [res, bStats, docs] = await Promise.all([
           academicService.getAllAcademicRecords(),
           academicService.getBatchStats().catch(() => null),
-          marksheetService.getMyMarksheets().catch(() => [] as MarksheetRecord[])
+          marksheetService.getMyMarksheets().catch(() => [] as MarksheetRecord[]),
+          cohortService.fetchCohortConfig().catch(() => null)
         ]);
         if (res.success && res.data) {
           setSummary(res.data.overallSummary);

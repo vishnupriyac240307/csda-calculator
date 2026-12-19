@@ -1,6 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { adminService } from '../services/adminService';
 import { marksheetService, formatFileSize } from '../services/marksheetService';
+import { cohortService } from '../services/cohortService';
+import {
+  CohortConfig,
+  getActiveCohortConfig,
+  getYearFromRollNumber
+} from '../utils/yearCategory';
 import {
   StudentAdminData,
   AdminStats,
@@ -44,14 +50,8 @@ type YearFilter = 'all' | StudentYearCategory;
 type ComplianceFilter = 'all' | 'low-gpa' | 'missing-marksheets' | 'suspended';
 type DocStatusFilter = 'all' | MarksheetVerificationStatus;
 
-const YEAR_OPTIONS: { value: YearFilter; label: string; hint?: string }[] = [
-  { value: 'all', label: 'All Years' },
-  { value: '1st Year', label: '1st Year', hint: '26CSD' },
-  { value: '2nd Year', label: '2nd Year', hint: '25CSD' },
-  { value: '3rd Year', label: '3rd Year', hint: '24CSD' }
-];
-
 export const AdminDashboardPage: React.FC = () => {
+  const [cohort, setCohort] = useState<CohortConfig>(getActiveCohortConfig());
   const [loading, setLoading] = useState(true);
   const [students, setStudents] = useState<StudentAdminData[]>([]);
   const [stats, setStats] = useState<AdminStats | null>(null);
@@ -95,20 +95,42 @@ export const AdminDashboardPage: React.FC = () => {
     text: string;
   } | null>(null);
 
+  const yearOptions = useMemo<{ value: YearFilter; label: string; hint?: string }[]>(
+    () => [
+      { value: 'all', label: 'All Years' },
+      { value: '1st Year', label: '1st Year', hint: `${cohort.firstYearPrefix}CSD` },
+      { value: '2nd Year', label: '2nd Year', hint: `${cohort.secondYearPrefix}CSD` },
+      { value: '3rd Year', label: '3rd Year', hint: `${cohort.thirdYearPrefix}CSD` }
+    ],
+    [cohort]
+  );
+
   useEffect(() => {
     const fetchAdminData = async () => {
       try {
         setLoading(true);
         setError(null);
+        const cfg = await cohortService.fetchCohortConfig().catch(() => getActiveCohortConfig());
+        setCohort(cfg);
         const [data, docs] = await Promise.all([
           adminService.getStudentsPerformance(),
           marksheetService.getAllStudentsMarksheets().catch(() => [] as AdminStudentMarksheet[])
         ]);
         if (data.success) {
-          setStudents(data.students);
+          setStudents(
+            data.students.map((s) => ({
+              ...s,
+              yearCategory: getYearFromRollNumber(s.rollNumber, cfg)
+            }))
+          );
           setStats(data.stats);
         }
-        setAllMarksheets(docs);
+        setAllMarksheets(
+          docs.map((d) => ({
+            ...d,
+            yearCategory: getYearFromRollNumber(d.rollNumber, cfg)
+          }))
+        );
       } catch (err: any) {
         console.error('Failed to load admin data', err);
         setError(err.response?.data?.message || 'Failed to load administrator portal data.');
@@ -397,7 +419,10 @@ export const AdminDashboardPage: React.FC = () => {
     return result;
   }, [students, yearFilter, complianceFilter, marksheetsByStudent, searchTerm, sortOption]);
 
-  // Export to Excel (CSV with UTF-8 BOM for Microsoft Excel compatibility)
+  const hasActiveFilter =
+    yearFilter !== 'all' || complianceFilter !== 'all' || searchTerm.trim().length > 0;
+
+  // Export currently filtered/sorted view to Excel (CSV with UTF-8 BOM)
   const handleExportExcel = () => {
     if (processedStudents.length === 0) return;
 
@@ -405,6 +430,7 @@ export const AdminDashboardPage: React.FC = () => {
       'Rank',
       'Roll Number',
       'Year',
+      'Account Status',
       'Student Name',
       'Email Address',
       'Username',
@@ -426,14 +452,24 @@ export const AdminDashboardPage: React.FC = () => {
       'Total Max Marks',
       'Completed Credits',
       'Total Eligible Credits',
-      'Completion Status'
+      'Completion Status',
+      'Marksheets Uploaded',
+      'Missing Completed Marksheets'
     ];
 
     const rows = processedStudents.map((s, idx) => {
+      const docs = marksheetsByStudent.get(s.id) || [];
+      const docSems = new Set(docs.map((d) => d.semesterNumber));
+      const missingCompleted = s.semesterDetails
+        .filter((sem) => sem.status === 'Completed' && !docSems.has(sem.semester))
+        .map((sem) => `Sem ${sem.semester}`)
+        .join('; ');
+
       return [
         idx + 1,
         `"${s.rollNumber}"`,
         `"${s.yearCategory}"`,
+        `"${s.accountStatus === 'suspended' ? 'Suspended' : 'Active'}"`,
         `"${s.fullName}"`,
         `"${s.email}"`,
         `"${s.username}"`,
@@ -455,16 +491,31 @@ export const AdminDashboardPage: React.FC = () => {
         s.totalMaxMarks ?? 0,
         s.completedCredits,
         s.totalEligibleCredits,
-        `"${s.status}"`
+        `"${s.status}"`,
+        `"${docs.length}/6"`,
+        `"${missingCompleted || 'None'}"`
       ].join(',');
     });
+
+    const yearPart = yearFilter === 'all' ? 'All_Years' : yearFilter.replace(/\s+/g, '_');
+    const compliancePart =
+      complianceFilter === 'low-gpa'
+        ? 'CGPA_Below_6.50'
+        : complianceFilter === 'missing-marksheets'
+        ? 'Missing_Marksheets'
+        : complianceFilter === 'suspended'
+        ? 'Suspended'
+        : 'All';
+    const csvFilename = hasActiveFilter
+      ? `CSDA_Filtered_${yearPart}_${compliancePart}_${new Date().toISOString().slice(0, 10)}.csv`
+      : `CSDA_Student_Academic_Report_${new Date().toISOString().slice(0, 10)}.csv`;
 
     const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `CSDA_Student_Academic_Report_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', csvFilename);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -555,10 +606,15 @@ export const AdminDashboardPage: React.FC = () => {
           <div className="flex items-center gap-3 flex-wrap">
             <button
               onClick={handleExportExcel}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md transition-colors"
+              disabled={processedStudents.length === 0}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md transition-colors disabled:opacity-50"
             >
               <FileSpreadsheet className="w-4 h-4" />
-              <span>Export to Excel (CSV)</span>
+              <span>
+                {hasActiveFilter
+                  ? `Export Filtered CSV (${processedStudents.length})`
+                  : `Export Excel CSV (${processedStudents.length})`}
+              </span>
             </button>
 
             <button
@@ -734,7 +790,7 @@ export const AdminDashboardPage: React.FC = () => {
               </span>
 
               <div className="flex items-center gap-2 flex-wrap">
-                {YEAR_OPTIONS.map((opt) => {
+                {yearOptions.map((opt) => {
                   const active = yearFilter === opt.value;
                   const count = yearCounts[opt.value] || 0;
                   return (
@@ -771,27 +827,43 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap pt-1 pb-3 border-b border-slate-100">
-              <span className="text-xs font-bold text-slate-500 mr-1">Compliance:</span>
-              {[
-                { id: 'all' as ComplianceFilter, label: 'All Students' },
-                { id: 'low-gpa' as ComplianceFilter, label: 'CGPA < 6.50 Alert' },
-                { id: 'missing-marksheets' as ComplianceFilter, label: 'Missing Completed Marksheets' },
-                { id: 'suspended' as ComplianceFilter, label: 'Suspended Accounts' }
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setComplianceFilter(opt.id)}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${
-                    complianceFilter === opt.id
-                      ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
-                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-bold text-slate-500 mr-1">Compliance:</span>
+                {[
+                  { id: 'all' as ComplianceFilter, label: 'All Students' },
+                  { id: 'low-gpa' as ComplianceFilter, label: 'CGPA < 6.50 Alert' },
+                  { id: 'missing-marksheets' as ComplianceFilter, label: 'Missing Completed Marksheets' },
+                  { id: 'suspended' as ComplianceFilter, label: 'Suspended Accounts' }
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setComplianceFilter(opt.id)}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${
+                      complianceFilter === opt.id
+                        ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                disabled={processedStudents.length === 0}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors disabled:opacity-50 self-start sm:self-center whitespace-nowrap"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>
+                  {hasActiveFilter
+                    ? `Export Filtered CSV (${processedStudents.length})`
+                    : `Export All CSV (${processedStudents.length})`}
+                </span>
+              </button>
             </div>
 
             <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
@@ -1136,7 +1208,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <span>Filter by Year:</span>
               </span>
               <div className="flex items-center gap-2 flex-wrap">
-                {YEAR_OPTIONS.map((opt) => {
+                {yearOptions.map((opt) => {
                   const active = docYearFilter === opt.value;
                   return (
                     <button
@@ -1163,29 +1235,6 @@ export const AdminDashboardPage: React.FC = () => {
                   );
                 })}
               </div>
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap pt-1 pb-3 border-b border-slate-100">
-              <span className="text-xs font-bold text-slate-500 mr-1">Compliance:</span>
-              {[
-                { id: 'all' as ComplianceFilter, label: 'All Students' },
-                { id: 'low-gpa' as ComplianceFilter, label: 'CGPA < 6.50 Alert' },
-                { id: 'missing-marksheets' as ComplianceFilter, label: 'Missing Completed Marksheets' },
-                { id: 'suspended' as ComplianceFilter, label: 'Suspended Accounts' }
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setComplianceFilter(opt.id)}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${
-                    complianceFilter === opt.id
-                      ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
-                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
             </div>
 
             <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">

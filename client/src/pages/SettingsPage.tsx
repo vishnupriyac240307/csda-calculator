@@ -4,6 +4,7 @@ import { profileService } from '../services/profileService';
 import { UserProfile } from '../types';
 import { ProfileForm } from '../components/ProfileForm';
 import { ChangePasswordForm } from '../components/ChangePasswordForm';
+import { AdminCohortSettingsCard } from '../components/AdminCohortSettingsCard';
 import {
   Settings,
   ShieldCheck,
@@ -78,6 +79,9 @@ export const SettingsPage: React.FC = () => {
       {/* Section 3: Security & Change Password */}
       <ChangePasswordForm />
 
+      {/* Section 3B (Admin Only): Academic Year & Admission Batch Rollover */}
+      {isAdmin && <AdminCohortSettingsCard />}
+
       {/* Section 4: Account & Institutional Information */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="px-6 py-5 border-b border-slate-200 bg-slate-50/50">
@@ -115,7 +119,7 @@ export const SettingsPage: React.FC = () => {
             </span>
             <p className="text-sm font-medium text-emerald-700 flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>MongoDB Atlas Isolated Collection</span>
+              <span>Supabase PostgreSQL (Row-Level Security)</span>
             </p>
           </div>
 

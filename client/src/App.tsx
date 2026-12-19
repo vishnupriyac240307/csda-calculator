@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { cohortService } from './services/cohortService';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -19,6 +20,10 @@ import { SettingsPage } from './pages/SettingsPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 
 export const App: React.FC = () => {
+  useEffect(() => {
+    cohortService.fetchCohortConfig().catch(() => null);
+  }, []);
+
   return (
     <Router>
       <AuthProvider>

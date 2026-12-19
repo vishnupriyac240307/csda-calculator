@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { UserProfile } from '../types';
-import { isValidCsdaRollNumber, isValidKprcasEmail } from '../utils/yearCategory';
+import { formatRollRequirementMessage, isValidCsdaRollNumber, isValidKprcasEmail } from '../utils/yearCategory';
 import { createServiceError, mapProfileRow, requireCurrentUserId } from './supabaseHelpers';
 
 export interface UpdateProfileData {
@@ -59,10 +59,7 @@ export const profileService = {
 
     if (currentProfile.role !== 'admin') {
       if (!isValidCsdaRollNumber(cleanRoll)) {
-        throw createServiceError(
-          'Roll number must start with 24CSD, 25CSD, or 26CSD followed by your roll digits (e.g. 24CSD066).',
-          400
-        );
+        throw createServiceError(formatRollRequirementMessage(), 400);
       }
       if (!isValidKprcasEmail(cleanEmail)) {
         throw createServiceError(
