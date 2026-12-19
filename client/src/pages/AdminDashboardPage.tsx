@@ -716,7 +716,7 @@ export const AdminDashboardPage: React.FC = () => {
           }`}
         >
           <BarChart3 className="w-4 h-4" />
-          <span>Subject Analytics</span>
+          <span>Batch Analytics</span>
         </button>
 
         <button
