@@ -311,9 +311,9 @@ export const ResultsPage: React.FC = () => {
               <div className="overflow-x-auto print:overflow-visible">
                 <table className="w-full text-left text-xs table-fixed">
                   <colgroup>
-                    <col className="w-[12%]" />
-                    <col className="w-[33%]" />
                     <col className="w-[17%]" />
+                    <col className="w-[30%]" />
+                    <col className="w-[15%]" />
                     <col className="w-[7%]" />
                     <col className="w-[7%]" />
                     <col className="w-[8%]" />
@@ -337,7 +337,7 @@ export const ResultsPage: React.FC = () => {
                       .filter((sub) => sub.isIncludedInGPA)
                       .map((sub) => (
                       <tr key={sub.subjectId} className="hover:bg-slate-50/50">
-                        <td className="px-2.5 py-2 font-bold text-slate-800">{sub.code}</td>
+                        <td className="px-2.5 py-2 font-bold text-slate-800 whitespace-nowrap">{sub.code}</td>
                         <td className="px-2.5 py-2 font-sans font-medium text-slate-900 leading-tight">
                           {sub.name}
                         </td>
