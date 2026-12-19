@@ -113,24 +113,28 @@ export const SettingsPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="space-y-1">
-            <span className="font-semibold text-slate-500 uppercase tracking-wider block">
-              Database Persistence
-            </span>
-            <p className="text-sm font-medium text-emerald-700 flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>Supabase PostgreSQL (Row-Level Security)</span>
-            </p>
-          </div>
+          {isAdmin && (
+            <>
+              <div className="space-y-1">
+                <span className="font-semibold text-slate-500 uppercase tracking-wider block">
+                  Database Persistence
+                </span>
+                <p className="text-sm font-medium text-emerald-700 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  <span>Supabase PostgreSQL (Row-Level Security)</span>
+                </p>
+              </div>
 
-          <div className="space-y-1">
-            <span className="font-semibold text-slate-500 uppercase tracking-wider block">
-              Curriculum Version
-            </span>
-            <p className="text-sm font-mono font-medium text-slate-800">
-              v1.0 (Modular Configurable Framework)
-            </p>
-          </div>
+              <div className="space-y-1">
+                <span className="font-semibold text-slate-500 uppercase tracking-wider block">
+                  Curriculum Version
+                </span>
+                <p className="text-sm font-mono font-medium text-slate-800">
+                  v1.0 (Modular Configurable Framework)
+                </p>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>
