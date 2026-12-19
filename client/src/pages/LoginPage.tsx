@@ -33,7 +33,11 @@ export const LoginPage: React.FC = () => {
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (searchParams.get('verified') === 'true') {
+    const suspendedNotice = window.sessionStorage.getItem('csda_suspended_notice');
+    if (suspendedNotice) {
+      setErrorMessage(suspendedNotice);
+      window.sessionStorage.removeItem('csda_suspended_notice');
+    } else if (searchParams.get('verified') === 'true') {
       setInfoMessage('Email verified successfully! Please sign in with your credentials.');
     } else if (searchParams.get('reset') === 'true') {
       setInfoMessage('Password updated successfully! Sign in with your new password.');

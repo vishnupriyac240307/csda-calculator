@@ -112,8 +112,17 @@ export const CgpaDashboardBanner: React.FC<CgpaDashboardBannerProps> = ({ summar
           </h3>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {allSix.map((sem) => {
+            {allSix.map((sem, idx) => {
               const isDone = sem.isCompleted;
+
+              const prevWithSgpa = allSix
+                .slice(0, idx)
+                .reverse()
+                .find((p) => p.sgpa !== null);
+              const sgpaDelta =
+                sem.sgpa !== null && prevWithSgpa && prevWithSgpa.sgpa !== null
+                  ? Number((sem.sgpa - prevWithSgpa.sgpa).toFixed(2))
+                  : null;
 
               const marksLabel = isDone
                 ? `${sem.totalMarksObtained}/${sem.totalMaxMarks}m`
@@ -155,8 +164,8 @@ export const CgpaDashboardBanner: React.FC<CgpaDashboardBannerProps> = ({ summar
                     )}
                   </div>
 
-                  {/* Middle row: Big SGPA */}
-                  <div className="my-2">
+                  {/* Middle row: Big SGPA + Growth Delta */}
+                  <div className="my-2 flex items-baseline justify-between gap-1">
                     <span
                       className={`text-xl sm:text-2xl font-black font-mono tracking-tight ${
                         isDone ? 'text-white' : 'text-slate-500'
@@ -164,6 +173,19 @@ export const CgpaDashboardBanner: React.FC<CgpaDashboardBannerProps> = ({ summar
                     >
                       {sgpaVal}
                     </span>
+                    {sgpaDelta !== null && (
+                      <span
+                        className={`text-[10px] font-bold font-mono px-1.5 py-0.5 rounded-md ${
+                          sgpaDelta > 0
+                            ? 'bg-emerald-950/90 text-emerald-400 border border-emerald-700/60'
+                            : sgpaDelta < 0
+                            ? 'bg-rose-950/90 text-rose-400 border border-rose-700/60'
+                            : 'bg-slate-800 text-slate-300'
+                        }`}
+                      >
+                        {sgpaDelta > 0 ? `+${sgpaDelta.toFixed(2)}` : sgpaDelta.toFixed(2)}
+                      </span>
+                    )}
                   </div>
 
                   {/* Bottom row: Percentage (left) and Marks (right) */}

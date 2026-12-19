@@ -36,8 +36,18 @@ export const SemesterSummary: React.FC<SemesterSummaryProps> = ({ semesters }) =
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-slate-700 font-sans">
-            {semesters.map((sem) => {
+            {semesters.map((sem, idx) => {
               const isDone = sem.isCompleted;
+
+              // Find most recent prior semester that has an SGPA for growth comparison
+              const prevWithSgpa = semesters
+                .slice(0, idx)
+                .reverse()
+                .find((p) => p.sgpa !== null);
+              const sgpaDelta =
+                sem.sgpa !== null && prevWithSgpa && prevWithSgpa.sgpa !== null
+                  ? Number((sem.sgpa - prevWithSgpa.sgpa).toFixed(2))
+                  : null;
 
               // Display Included Credits matching Image 2: "16" vs "0 / 15"
               const displayCredits = isDone
@@ -90,9 +100,27 @@ export const SemesterSummary: React.FC<SemesterSummaryProps> = ({ semesters }) =
                     {displayMarks}
                   </td>
 
-                  {/* Semester SGPA (Bold Blue Text) */}
-                  <td className="px-6 py-4.5 text-center font-bold text-blue-600 text-base font-mono whitespace-nowrap">
-                    {displaySgpaVal}
+                  {/* Semester SGPA (Bold Blue Text + Growth Delta) */}
+                  <td className="px-6 py-4.5 text-center whitespace-nowrap">
+                    <div className="flex flex-col items-center gap-0.5">
+                      <span className="font-bold text-blue-600 text-base font-mono">
+                        {displaySgpaVal}
+                      </span>
+                      {sgpaDelta !== null && prevWithSgpa && (
+                        <span
+                          className={`text-[10px] font-bold font-mono px-1.5 py-0.5 rounded-full ${
+                            sgpaDelta > 0
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : sgpaDelta < 0
+                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                              : 'bg-slate-100 text-slate-600 border border-slate-200'
+                          }`}
+                        >
+                          {sgpaDelta > 0 ? `+${sgpaDelta.toFixed(2)}` : sgpaDelta.toFixed(2)} vs Sem{' '}
+                          {prevWithSgpa.semester}
+                        </span>
+                      )}
+                    </div>
                   </td>
 
                   {/* Percentage (Bold Green Text) */}

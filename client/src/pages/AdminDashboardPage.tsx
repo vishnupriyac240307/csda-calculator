@@ -41,7 +41,9 @@ import {
   AlertTriangle,
   Ban,
   UserCheck,
-  Trash2
+  Trash2,
+  Trophy,
+  ArrowRight
 } from 'lucide-react';
 
 type SortOption = 'gpa-desc' | 'gpa-asc' | 'alpha-asc' | 'roll-asc';
@@ -86,6 +88,8 @@ export const AdminDashboardPage: React.FC = () => {
 
   // Verification & Account management state
   const [verifyingDocId, setVerifyingDocId] = useState<string | null>(null);
+  const [selectedDocIds, setSelectedDocIds] = useState<string[]>([]);
+  const [bulkVerifying, setBulkVerifying] = useState(false);
   const [reuploadModalDoc, setReuploadModalDoc] = useState<AdminStudentMarksheet | null>(null);
   const [reuploadRemark, setReuploadRemark] = useState('');
   const [busyStudentActionId, setBusyStudentActionId] = useState<string | null>(null);
@@ -237,6 +241,89 @@ export const AdminDashboardPage: React.FC = () => {
     [allMarksheets]
   );
 
+  const visibleUnverifiedIds = useMemo(
+    () =>
+      filteredDocuments
+        .filter((d) => d.verificationStatus !== 'verified')
+        .map((d) => d.id),
+    [filteredDocuments]
+  );
+
+  const allVisibleUnverifiedSelected =
+    visibleUnverifiedIds.length > 0 &&
+    visibleUnverifiedIds.every((id) => selectedDocIds.includes(id));
+
+  const handleToggleSelectDoc = (docId: string) => {
+    setSelectedDocIds((prev) =>
+      prev.includes(docId) ? prev.filter((id) => id !== docId) : [...prev, docId]
+    );
+  };
+
+  const handleToggleSelectAllVisible = () => {
+    if (allVisibleUnverifiedSelected) {
+      setSelectedDocIds((prev) => prev.filter((id) => !visibleUnverifiedIds.includes(id)));
+    } else {
+      setSelectedDocIds((prev) => Array.from(new Set([...prev, ...visibleUnverifiedIds])));
+    }
+  };
+
+  const handleBulkVerifySelected = async () => {
+    if (selectedDocIds.length === 0 || bulkVerifying) return;
+    const targetDocs = allMarksheets.filter(
+      (d) => selectedDocIds.includes(d.id) && d.verificationStatus !== 'verified'
+    );
+    if (targetDocs.length === 0) {
+      setSelectedDocIds([]);
+      return;
+    }
+
+    try {
+      setBulkVerifying(true);
+      setActionFeedback(null);
+      const updatedMap = new Map<string, AdminStudentMarksheet>();
+
+      for (const doc of targetDocs) {
+        const updated = await marksheetService.verifyMarksheet(doc.id, 'verified', '');
+        updatedMap.set(doc.id, {
+          ...doc,
+          verificationStatus: updated.verificationStatus,
+          adminRemark: updated.adminRemark,
+          verifiedAt: updated.verifiedAt
+        });
+      }
+
+      setAllMarksheets((prev) => prev.map((m) => updatedMap.get(m.id) || m));
+      setSelectedDocIds([]);
+      setActionFeedback({
+        type: 'success',
+        text: `Bulk verified ${updatedMap.size} selected marksheet${updatedMap.size === 1 ? '' : 's'}.`
+      });
+    } catch (err: any) {
+      setActionFeedback({
+        type: 'error',
+        text: err.message || 'Bulk verification encountered an error.'
+      });
+    } finally {
+      setBulkVerifying(false);
+    }
+  };
+
+  const podiumStudents = useMemo(() => {
+    const pool =
+      yearFilter === 'all'
+        ? students
+        : students.filter((s) => s.yearCategory === yearFilter);
+
+    return [...pool]
+      .filter((s) => s.cgpa !== null && s.accountStatus !== 'suspended')
+      .sort((a, b) => {
+        const diff = (b.cgpa ?? -1) - (a.cgpa ?? -1);
+        if (diff !== 0) return diff;
+        return a.rollNumber.localeCompare(b.rollNumber);
+      })
+      .slice(0, 3);
+  }, [students, yearFilter]);
+
   const handleVerifyDoc = async (
     doc: AdminStudentMarksheet,
     status: MarksheetVerificationStatus,
@@ -270,6 +357,7 @@ export const AdminDashboardPage: React.FC = () => {
       );
       setReuploadModalDoc(null);
       setReuploadRemark('');
+      setSelectedDocIds((prev) => prev.filter((id) => id !== doc.id));
       setActionFeedback({
         type: 'success',
         text:
@@ -722,6 +810,34 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
+      {/* Pending Verification Jump Banner */}
+      {pendingDocsCount > 0 && activeTab !== 'documents' && (
+        <div className="rounded-2xl bg-amber-50 border border-amber-200 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm no-print">
+          <div className="flex items-center gap-3">
+            <Clock className="w-5 h-5 text-amber-600 shrink-0" />
+            <div>
+              <p className="text-xs sm:text-sm font-bold text-amber-950">
+                {pendingDocsCount} uploaded {pendingDocsCount === 1 ? 'marksheet awaits' : 'marksheets await'} verification
+              </p>
+              <p className="text-[11px] text-amber-800">
+                Review pending documents or approve multiple selections in one click.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('documents');
+              setDocStatusFilter('pending');
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition-colors self-start sm:self-center whitespace-nowrap"
+          >
+            <span>Review Pending ({pendingDocsCount})</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Filter and Sorting Controls / Tab Switcher (Hidden in Print) */}
       <div className="flex items-center gap-2 flex-wrap border-b border-slate-200 pb-3 no-print">
         <button
@@ -782,6 +898,81 @@ export const AdminDashboardPage: React.FC = () => {
 
       {activeTab === 'rankings' ? (
         <>
+          {/* Top-3 Podium Banner per Selected Year Batch */}
+          {podiumStudents.length > 0 && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm no-print">
+              <div className="flex items-center justify-between mb-3.5">
+                <div className="flex items-center gap-2">
+                  <Trophy className="w-4 h-4 text-amber-500" />
+                  <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-800">
+                    {yearFilter === 'all' ? 'Department Top 3 Podium' : `${yearFilter} Top 3 Podium`}
+                  </h2>
+                </div>
+                <span className="text-[11px] font-semibold text-slate-400">
+                  Ranked by Cumulative CGPA
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                {podiumStudents.map((st, idx) => {
+                  const styleMap = [
+                    {
+                      badge: '1st • Gold',
+                      wrapper: 'bg-gradient-to-br from-amber-50 to-yellow-50/70 border-amber-300',
+                      pill: 'bg-amber-500 text-white',
+                      cgpaText: 'text-amber-900'
+                    },
+                    {
+                      badge: '2nd • Silver',
+                      wrapper: 'bg-gradient-to-br from-slate-50 to-slate-100/80 border-slate-300',
+                      pill: 'bg-slate-600 text-white',
+                      cgpaText: 'text-slate-900'
+                    },
+                    {
+                      badge: '3rd • Bronze',
+                      wrapper: 'bg-gradient-to-br from-orange-50 to-amber-50/60 border-orange-300',
+                      pill: 'bg-orange-600 text-white',
+                      cgpaText: 'text-orange-900'
+                    }
+                  ][idx];
+
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setSelectedStudentForMarks(st)}
+                      className={`text-left rounded-xl border p-4 transition-all hover:shadow-md ${styleMap.wrapper}`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${styleMap.pill}`}>
+                          {styleMap.badge}
+                        </span>
+                        <span className="text-[11px] font-mono font-bold text-slate-600">
+                          {st.rollNumber} · {st.yearCategory}
+                        </span>
+                      </div>
+
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-bold text-sm text-slate-900 truncate">{st.fullName}</p>
+                          <p className="text-[11px] text-slate-500 font-mono">
+                            {st.displayOverallPercentage} overall
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <span className={`text-2xl font-black font-mono ${styleMap.cgpaText}`}>
+                            {st.cgpa?.toFixed(2)}
+                          </span>
+                          <span className="block text-[10px] text-slate-500 font-bold">CGPA</span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 no-print">
             {/* Year Category Filter Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
@@ -1304,27 +1495,58 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-slate-100">
-              <span className="text-xs font-bold text-slate-500 mr-1">Verification Status:</span>
-              {[
-                { value: 'all' as DocStatusFilter, label: 'All Docs' },
-                { value: 'pending' as DocStatusFilter, label: 'Pending Review' },
-                { value: 'verified' as DocStatusFilter, label: 'Verified' },
-                { value: 'reupload_needed' as DocStatusFilter, label: 'Re-upload Needed' }
-              ].map((st) => (
-                <button
-                  key={st.value}
-                  type="button"
-                  onClick={() => setDocStatusFilter(st.value)}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${
-                    docStatusFilter === st.value
-                      ? 'bg-csda-600 text-white border-csda-600 shadow-sm'
-                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                  }`}
-                >
-                  {st.label}
-                </button>
-              ))}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-bold text-slate-500 mr-1">Verification Status:</span>
+                {[
+                  { value: 'all' as DocStatusFilter, label: 'All Docs' },
+                  { value: 'pending' as DocStatusFilter, label: 'Pending Review' },
+                  { value: 'verified' as DocStatusFilter, label: 'Verified' },
+                  { value: 'reupload_needed' as DocStatusFilter, label: 'Re-upload Needed' }
+                ].map((st) => (
+                  <button
+                    key={st.value}
+                    type="button"
+                    onClick={() => setDocStatusFilter(st.value)}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${
+                      docStatusFilter === st.value
+                        ? 'bg-csda-600 text-white border-csda-600 shadow-sm'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+
+              {selectedDocIds.length > 0 && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+                    {selectedDocIds.length} selected
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleBulkVerifySelected}
+                    disabled={bulkVerifying}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors disabled:opacity-50"
+                  >
+                    {bulkVerifying ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                    )}
+                    <span>Verify Selected ({selectedDocIds.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDocIds([])}
+                    disabled={bulkVerifying}
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"
+                  >
+                    Clear
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -1333,6 +1555,16 @@ export const AdminDashboardPage: React.FC = () => {
               <table className="w-full text-left text-xs sm:text-sm">
                 <thead className="bg-slate-50 text-slate-700 text-[11px] sm:text-xs uppercase font-extrabold tracking-wider border-b border-slate-200">
                   <tr>
+                    <th className="px-3 py-3.5 text-center w-10">
+                      <input
+                        type="checkbox"
+                        checked={allVisibleUnverifiedSelected}
+                        onChange={handleToggleSelectAllVisible}
+                        disabled={visibleUnverifiedIds.length === 0}
+                        title="Select all visible unverified marksheets"
+                        className="w-4 h-4 rounded border-slate-300 text-csda-600 focus:ring-csda-500 cursor-pointer disabled:opacity-40"
+                      />
+                    </th>
                     <th className="px-4 py-3.5">Roll No</th>
                     <th className="px-4 py-3.5">Student Name</th>
                     <th className="px-4 py-3.5 text-center">Semester</th>
@@ -1345,7 +1577,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <tbody className="divide-y divide-slate-100 text-xs">
                   {filteredDocuments.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-6 py-10 text-center text-slate-400">
+                      <td colSpan={8} className="px-6 py-10 text-center text-slate-400">
                         No uploaded marksheets found matching your filters.
                       </td>
                     </tr>
@@ -1354,8 +1586,31 @@ export const AdminDashboardPage: React.FC = () => {
                       const isPdf = doc.mimeType === 'application/pdf';
                       const isOpening = previewLoadingId === doc.id;
                       const isVerifying = verifyingDocId === doc.id;
+                      const isUnverified = doc.verificationStatus !== 'verified';
+                      const isSelected = selectedDocIds.includes(doc.id);
                       return (
-                        <tr key={doc.id} className="hover:bg-slate-50/80 transition-colors">
+                        <tr
+                          key={doc.id}
+                          className={`transition-colors ${
+                            isSelected ? 'bg-emerald-50/50' : 'hover:bg-slate-50/80'
+                          }`}
+                        >
+                          <td className="px-3 py-3 text-center">
+                            {isUnverified ? (
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => handleToggleSelectDoc(doc.id)}
+                                disabled={bulkVerifying}
+                                aria-label={`Select ${doc.rollNumber} Semester ${doc.semesterNumber}`}
+                                className="w-4 h-4 rounded border-slate-300 text-csda-600 focus:ring-csda-500 cursor-pointer"
+                              />
+                            ) : (
+                              <span className="text-teal-600 text-[11px] font-bold" title="Verified">
+                                ✓
+                              </span>
+                            )}
+                          </td>
                           <td className="px-4 py-3 font-mono font-bold text-slate-900">
                             {doc.rollNumber}
                           </td>

@@ -275,7 +275,10 @@ export const authService = {
 
     if (profile.account_status === 'suspended') {
       await supabase.auth.signOut();
-      throw createServiceError('This account is suspended. Please contact the CSDA administrator.', 403);
+      throw createServiceError(
+        'Your student account has been suspended by the CSDA Department Admin. Please contact the department office.',
+        403
+      );
     }
 
     return {
@@ -298,7 +301,18 @@ export const authService = {
     }
 
     const profile = await fetchProfileWithRetry(data.user.id, 2);
-    if (!profile || profile.account_status === 'suspended') {
+    if (!profile) {
+      return { success: false, user: null as any };
+    }
+
+    if (profile.account_status === 'suspended') {
+      await supabase.auth.signOut();
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem(
+          'csda_suspended_notice',
+          'Your student account has been suspended by the CSDA Department Admin. Please contact the department office.'
+        );
+      }
       return { success: false, user: null as any };
     }
 
