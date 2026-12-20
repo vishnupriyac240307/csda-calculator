@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { cohortService } from './services/cohortService';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Header } from './components/Header';
@@ -26,9 +27,10 @@ export const App: React.FC = () => {
   }, []);
 
   return (
-    <Router>
-      <AuthProvider>
-        <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
+    <ThemeProvider>
+      <Router>
+        <AuthProvider>
+          <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-navy-950 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200">
           <Header />
           <main className="flex-1">
             <Routes>
@@ -102,6 +104,7 @@ export const App: React.FC = () => {
         </div>
       </AuthProvider>
     </Router>
+    </ThemeProvider>
   );
 };
 

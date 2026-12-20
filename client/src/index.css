@@ -8,6 +8,298 @@
   }
 }
 
+/* Comprehensive Screen-Only Dark Mode Theme System (kept crisp white for @media print) */
+@media screen {
+  html.dark body {
+    background-color: #090d16;
+    color: #f1f5f9;
+  }
+
+  /* Surfaces */
+  html.dark .bg-white {
+    background-color: #0f172a;
+  }
+
+  html.dark .bg-slate-50,
+  html.dark .bg-slate-50\/50,
+  html.dark .bg-slate-50\/60,
+  html.dark .bg-slate-50\/70,
+  html.dark .bg-slate-50\/80,
+  html.dark .bg-slate-50\/90 {
+    background-color: #162033;
+  }
+
+  html.dark .bg-slate-100,
+  html.dark .bg-slate-100\/90 {
+    background-color: #1e293b;
+  }
+
+  html.dark .bg-slate-200 {
+    background-color: #334155;
+  }
+
+  /* Keep explicit white backgrounds inside QR code frames so scanners always read dark modules cleanly */
+  html.dark img[alt*="QR"] {
+    background-color: #ffffff !important;
+  }
+
+  /* Tinted semantic cards & badges */
+  html.dark .bg-csda-50,
+  html.dark .bg-csda-50\/30,
+  html.dark .bg-csda-50\/40,
+  html.dark .bg-csda-50\/60,
+  html.dark .bg-csda-50\/70 {
+    background-color: rgba(14, 135, 234, 0.14);
+  }
+
+  html.dark .bg-csda-100 {
+    background-color: rgba(14, 135, 234, 0.22);
+  }
+
+  html.dark .bg-blue-50,
+  html.dark .bg-blue-50\/70 {
+    background-color: rgba(59, 130, 246, 0.14);
+  }
+
+  html.dark .bg-sky-50 {
+    background-color: rgba(14, 165, 233, 0.15);
+  }
+
+  html.dark .bg-indigo-50 {
+    background-color: rgba(99, 102, 241, 0.15);
+  }
+
+  html.dark .bg-purple-50,
+  html.dark .bg-purple-100 {
+    background-color: rgba(168, 85, 247, 0.16);
+  }
+
+  html.dark .bg-emerald-50,
+  html.dark .bg-emerald-50\/40,
+  html.dark .bg-emerald-100 {
+    background-color: rgba(16, 185, 129, 0.15);
+  }
+
+  html.dark .bg-teal-50 {
+    background-color: rgba(20, 184, 166, 0.15);
+  }
+
+  html.dark .bg-amber-50,
+  html.dark .bg-amber-50\/40,
+  html.dark .bg-amber-50\/50,
+  html.dark .bg-amber-50\/60,
+  html.dark .bg-amber-100 {
+    background-color: rgba(245, 158, 11, 0.16);
+  }
+
+  html.dark .bg-rose-50,
+  html.dark .bg-rose-50\/60,
+  html.dark .bg-rose-50\/70,
+  html.dark .bg-rose-100,
+  html.dark .bg-red-50,
+  html.dark .bg-red-50\/60,
+  html.dark .bg-red-100 {
+    background-color: rgba(244, 63, 94, 0.16);
+  }
+
+  /* Soft podium card gradients in dark mode */
+  html.dark .from-amber-50 {
+    --tw-gradient-from: rgba(245, 158, 11, 0.18);
+    --tw-gradient-to: rgba(234, 179, 8, 0.08);
+    --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+  }
+
+  html.dark .from-slate-50 {
+    --tw-gradient-from: rgba(148, 163, 184, 0.14);
+    --tw-gradient-to: rgba(100, 116, 139, 0.08);
+    --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+  }
+
+  html.dark .from-orange-50 {
+    --tw-gradient-from: rgba(249, 115, 22, 0.18);
+    --tw-gradient-to: rgba(245, 158, 11, 0.08);
+    --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+  }
+
+  /* Borders & Dividers */
+  html.dark .border-slate-100,
+  html.dark .border-slate-200,
+  html.dark .border-slate-200\/80,
+  html.dark .border-slate-200\/90,
+  html.dark .border-slate-300 {
+    border-color: #243247;
+  }
+
+  html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+  html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #1e293b;
+  }
+
+  html.dark .border-csda-100,
+  html.dark .border-csda-200 {
+    border-color: rgba(56, 165, 246, 0.3);
+  }
+
+  html.dark .border-emerald-200,
+  html.dark .border-emerald-300 {
+    border-color: rgba(52, 211, 153, 0.35);
+  }
+
+  html.dark .border-teal-200 {
+    border-color: rgba(45, 212, 191, 0.35);
+  }
+
+  html.dark .border-amber-200,
+  html.dark .border-amber-300 {
+    border-color: rgba(251, 191, 36, 0.35);
+  }
+
+  html.dark .border-rose-200,
+  html.dark .border-red-200 {
+    border-color: rgba(251, 113, 133, 0.35);
+  }
+
+  html.dark .border-sky-200,
+  html.dark .border-indigo-200,
+  html.dark .border-blue-200,
+  html.dark .border-purple-200 {
+    border-color: rgba(129, 140, 248, 0.35);
+  }
+
+  /* Typography */
+  html.dark .text-slate-900 {
+    color: #f8fafc;
+  }
+
+  html.dark .text-slate-800 {
+    color: #e2e8f0;
+  }
+
+  html.dark .text-slate-700 {
+    color: #cbd5e1;
+  }
+
+  html.dark .text-slate-600 {
+    color: #94a3b8;
+  }
+
+  html.dark .text-slate-500,
+  html.dark .text-slate-400 {
+    color: #94a3b8;
+  }
+
+  html.dark .text-csda-950,
+  html.dark .text-csda-900,
+  html.dark .text-csda-800,
+  html.dark .text-csda-700 {
+    color: #7cc5fb;
+  }
+
+  html.dark .text-blue-600,
+  html.dark .text-blue-700 {
+    color: #60a5fa;
+  }
+
+  html.dark .text-sky-700 {
+    color: #38bdf8;
+  }
+
+  html.dark .text-indigo-700,
+  html.dark .text-indigo-800 {
+    color: #a5b4fc;
+  }
+
+  html.dark .text-purple-700,
+  html.dark .text-purple-600 {
+    color: #c084fc;
+  }
+
+  html.dark .text-emerald-950,
+  html.dark .text-emerald-900,
+  html.dark .text-emerald-800,
+  html.dark .text-emerald-700,
+  html.dark .text-emerald-600 {
+    color: #34d399;
+  }
+
+  html.dark .text-blue-900,
+  html.dark .text-indigo-900 {
+    color: #93c5fd;
+  }
+
+  html.dark .text-teal-800,
+  html.dark .text-teal-700 {
+    color: #2dd4bf;
+  }
+
+  html.dark .text-amber-950,
+  html.dark .text-amber-900,
+  html.dark .text-amber-800,
+  html.dark .text-amber-700 {
+    color: #fbbf24;
+  }
+
+  html.dark .text-orange-900 {
+    color: #fb923c;
+  }
+
+  html.dark .text-rose-900,
+  html.dark .text-rose-800,
+  html.dark .text-rose-700,
+  html.dark .text-red-800,
+  html.dark .text-red-700,
+  html.dark .text-red-600 {
+    color: #fb7185;
+  }
+
+  /* Solid colored buttons stay white-text regardless of cascade */
+  html.dark .bg-csda-600,
+  html.dark .bg-csda-700,
+  html.dark .bg-emerald-600,
+  html.dark .bg-emerald-700,
+  html.dark .bg-amber-600,
+  html.dark .bg-amber-500,
+  html.dark .bg-orange-600,
+  html.dark .bg-rose-600,
+  html.dark .bg-red-600,
+  html.dark .bg-blue-600,
+  html.dark .bg-slate-600 {
+    color: #ffffff;
+  }
+
+  html.dark .bg-amber-500.text-white,
+  html.dark .bg-slate-600.text-white,
+  html.dark .bg-orange-600.text-white,
+  html.dark .bg-emerald-600.text-white,
+  html.dark .bg-rose-600.text-white,
+  html.dark .bg-csda-600.text-white {
+    color: #ffffff !important;
+  }
+
+  /* Form controls */
+  html.dark input:not([type="checkbox"]):not([type="radio"]),
+  html.dark select,
+  html.dark textarea {
+    background-color: #0f172a;
+    color: #f8fafc;
+    border-color: #334155;
+  }
+
+  html.dark input::placeholder,
+  html.dark textarea::placeholder {
+    color: #64748b;
+  }
+
+  /* Hover refinements */
+  html.dark .hover\:bg-slate-50:hover,
+  html.dark .hover\:bg-slate-50\/70:hover,
+  html.dark .hover\:bg-slate-50\/80:hover,
+  html.dark .hover\:bg-slate-100:hover,
+  html.dark .hover\:bg-slate-200:hover {
+    background-color: #1e293b;
+  }
+}
+
 /* Comprehensive Multi-Page Print Styles for A4 Academic Transcripts & Admin Ledgers */
 @media print {
   * {

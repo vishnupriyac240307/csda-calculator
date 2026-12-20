@@ -13,6 +13,7 @@ import {
   Loader2,
   ShieldAlert,
   ArrowLeft,
+  Printer,
 } from 'lucide-react';
 
 interface VerifiedSemesterItem {
@@ -148,6 +149,28 @@ export const VerifyTranscriptPage: React.FC = () => {
 
   const classification = getDegreeClassification(record.summary.cgpa);
 
+  const handlePrintVerified = () => {
+    const style = document.createElement('style');
+    style.id = 'verify-print-portrait-style';
+    style.innerHTML = `
+      @page {
+        size: A4 portrait !important;
+        margin: 0.8cm !important;
+      }
+      @media print {
+        body {
+          font-size: 9.5pt !important;
+        }
+      }
+    `;
+    document.head.appendChild(style);
+    window.print();
+    setTimeout(() => {
+      const el = document.getElementById('verify-print-portrait-style');
+      if (el) el.remove();
+    }, 1000);
+  };
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Live Verification Status Banner */}
@@ -172,13 +195,23 @@ export const VerifyTranscriptPage: React.FC = () => {
           </div>
         </div>
 
-        <span className="text-xs font-mono font-bold text-emerald-900 bg-white px-3 py-1.5 rounded-xl border border-emerald-200 self-start sm:self-center">
-          Academic Year {record.academicYearLabel}
-        </span>
+        <div className="flex items-center gap-2.5 flex-wrap self-start sm:self-center">
+          <span className="text-xs font-mono font-bold text-emerald-900 bg-white px-3 py-1.5 rounded-xl border border-emerald-200">
+            Academic Year {record.academicYearLabel}
+          </span>
+          <button
+            type="button"
+            onClick={handlePrintVerified}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-csda-600 hover:bg-csda-700 text-white text-xs font-bold shadow-sm transition-colors no-print"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Print / Save Verified PDF</span>
+          </button>
+        </div>
       </div>
 
       {/* Main Verified Transcript Summary Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="print-container bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="bg-gradient-to-r from-csda-950 via-csda-900 to-navy-950 p-6 sm:p-8 text-white">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2">
@@ -336,6 +369,13 @@ export const VerifyTranscriptPage: React.FC = () => {
               ))}
             </tbody>
           </table>
+        </div>
+
+        <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-2 text-[11px] text-slate-500">
+          <span>Formula: SGPA / CGPA = Σ(Eligible Weighted Points) / Σ(Eligible Credits)</span>
+          <span className="font-mono">
+            Verified at {new Date(record.verifiedAt).toLocaleString()}
+          </span>
         </div>
       </div>
     </div>
