@@ -202,3 +202,87 @@ export function calculateTargetCgpaPlan(
     maxPossibleCgpa,
   };
 }
+
+export type LetterGradeCode = 'O' | 'A+' | 'A' | 'B+' | 'B' | 'C' | 'RA';
+
+export interface SubjectGradeInfo {
+  letter: LetterGradeCode;
+  label: string;
+  percentage: number;
+  isArrear: boolean;
+}
+
+/**
+ * Maps an individual subject's obtained marks to a letter grade and passing status.
+ * Any score strictly below 40% is flagged as RA (Re-Appear / Arrear).
+ */
+export function getSubjectGrade(
+  marksObtained: number | null,
+  maxMarks: number
+): SubjectGradeInfo | null {
+  if (
+    marksObtained === null ||
+    !Number.isFinite(marksObtained) ||
+    !Number.isFinite(maxMarks) ||
+    maxMarks <= 0
+  ) {
+    return null;
+  }
+
+  const percentage = Number(((marksObtained / maxMarks) * 100).toFixed(2));
+
+  if (percentage < 40) {
+    return { letter: 'RA', label: 'Re-Appear (< 40%)', percentage, isArrear: true };
+  }
+  if (percentage >= 90) {
+    return { letter: 'O', label: 'Outstanding', percentage, isArrear: false };
+  }
+  if (percentage >= 80) {
+    return { letter: 'A+', label: 'Excellent', percentage, isArrear: false };
+  }
+  if (percentage >= 70) {
+    return { letter: 'A', label: 'Very Good', percentage, isArrear: false };
+  }
+  if (percentage >= 60) {
+    return { letter: 'B+', label: 'Good', percentage, isArrear: false };
+  }
+  if (percentage >= 50) {
+    return { letter: 'B', label: 'Above Average', percentage, isArrear: false };
+  }
+  return { letter: 'C', label: 'Average', percentage, isArrear: false };
+}
+
+/**
+ * Formats a concise, resume-ready academic summary string for clipboard sharing.
+ */
+export function formatAcademicSummaryForCopy(params: {
+  fullName?: string | null;
+  rollNumber?: string | null;
+  yearCategory?: string | null;
+  summary: Pick<
+    OverallAcademicSummary,
+    | 'cgpa'
+    | 'displayCgpa'
+    | 'displayOverallPercentage'
+    | 'completedCredits'
+    | 'totalEligibleCredits'
+    | 'completedSemestersCount'
+  >;
+}): string {
+  const { fullName, rollNumber, yearCategory, summary } = params;
+  const classification = getDegreeClassification(summary.cgpa);
+  const identityParts = [fullName?.trim(), rollNumber ? `(${rollNumber.trim()})` : '']
+    .filter(Boolean)
+    .join(' ');
+  const cohortSuffix =
+    yearCategory && yearCategory !== 'Other' ? ` (${yearCategory})` : '';
+
+  const line1 = `${identityParts || 'CSDA Student'} — B.Sc. Computer Science with Data Analytics${cohortSuffix}, KPRCAS`;
+  const metrics = [
+    `CGPA: ${summary.displayCgpa} / 10.00 (${summary.displayOverallPercentage})`,
+    classification ? classification.label : null,
+    `Credits: ${summary.completedCredits}/${summary.totalEligibleCredits} (${summary.completedSemestersCount}/6 Semesters Completed)`,
+  ].filter(Boolean);
+
+  return `${line1}\n${metrics.join(' • ')}`;
+}

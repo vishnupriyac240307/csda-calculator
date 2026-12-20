@@ -3,7 +3,11 @@ import QRCode from 'qrcode';
 import { useAuth } from '../context/AuthContext';
 import { academicService } from '../services/academicService';
 import { marksheetService } from '../services/marksheetService';
-import { getDegreeClassification } from '../utils/classification';
+import {
+  formatAcademicSummaryForCopy,
+  getDegreeClassification,
+  getSubjectGrade
+} from '../utils/classification';
 import { getYearFromRollNumber } from '../utils/yearCategory';
 import { MarksheetRecord, OverallAcademicSummary, SemesterCalculationResult } from '../types';
 import {
@@ -13,7 +17,9 @@ import {
   AlertTriangle,
   Loader2,
   CheckCircle2,
-  ShieldCheck
+  ShieldCheck,
+  Copy,
+  Check
 } from 'lucide-react';
 
 export const ResultsPage: React.FC = () => {
@@ -24,6 +30,7 @@ export const ResultsPage: React.FC = () => {
   const [marksheets, setMarksheets] = useState<MarksheetRecord[]>([]);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [generatedAt] = useState<string>(() => new Date().toLocaleString());
+  const [copiedSummary, setCopiedSummary] = useState(false);
   const [showResetAllModal, setShowResetAllModal] = useState(false);
   const [resetMessage, setResetMessage] = useState<string | null>(null);
 
@@ -148,7 +155,40 @@ export const ResultsPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={async () => {
+              if (!summary) return;
+              const text = formatAcademicSummaryForCopy({
+                fullName: user?.fullName,
+                rollNumber: user?.rollNumber,
+                yearCategory: getYearFromRollNumber(user?.rollNumber),
+                summary
+              });
+              try {
+                await navigator.clipboard.writeText(text);
+                setCopiedSummary(true);
+                setTimeout(() => setCopiedSummary(false), 2500);
+              } catch {
+                // fallback prompt if clipboard denied
+              }
+            }}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 hover:border-csda-400 hover:text-csda-700 text-slate-700 text-xs font-semibold shadow-2xs transition-colors"
+          >
+            {copiedSummary ? (
+              <>
+                <Check className="w-4 h-4 text-emerald-600" />
+                <span className="text-emerald-700">Summary Copied!</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-4 h-4" />
+                <span>Copy Summary</span>
+              </>
+            )}
+          </button>
+
           <button
             onClick={handlePrint}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-csda-600 hover:bg-csda-700 text-white text-xs font-semibold shadow-sm transition-colors"
@@ -269,6 +309,37 @@ export const ResultsPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Passing-Minimum (RA < 40%) Alert Banner */}
+        {(() => {
+          const arrearList = semesterResults.flatMap((sem) =>
+            sem.subjects
+              .filter(
+                (sub) =>
+                  sub.isIncludedInGPA &&
+                  sub.isValid &&
+                  getSubjectGrade(sub.marksObtained, sub.maxMarks)?.isArrear
+              )
+              .map((sub) => ({ semester: sem.semester, name: sub.name, code: sub.code }))
+          );
+
+          if (arrearList.length === 0) return null;
+
+          return (
+            <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-900 flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold">
+                  Passing-Minimum Alert ({arrearList.length}{' '}
+                  {arrearList.length === 1 ? 'subject' : 'subjects'} scored below 40% — RA)
+                </p>
+                <p className="text-[11px] text-rose-700 mt-0.5">
+                  {arrearList.map((a) => `Sem ${a.semester}: ${a.name}`).join(' • ')}
+                </p>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Semester-by-Semester Breakdown (Multi-page clean print layout) */}
         <div className="space-y-6 print:space-y-5">
           {semesterResults.map((sem) => (
@@ -312,12 +383,12 @@ export const ResultsPage: React.FC = () => {
                 <table className="w-full text-left text-xs table-fixed">
                   <colgroup>
                     <col className="w-[17%]" />
-                    <col className="w-[30%]" />
+                    <col className="w-[28%]" />
                     <col className="w-[15%]" />
                     <col className="w-[7%]" />
                     <col className="w-[7%]" />
                     <col className="w-[8%]" />
-                    <col className="w-[8%]" />
+                    <col className="w-[10%]" />
                     <col className="w-[8%]" />
                   </colgroup>
                   <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 print:bg-slate-50">
@@ -335,8 +406,19 @@ export const ResultsPage: React.FC = () => {
                   <tbody className="divide-y divide-slate-100 text-slate-700 font-mono text-[11px] print:text-[10px]">
                     {sem.subjects
                       .filter((sub) => sub.isIncludedInGPA)
-                      .map((sub) => (
-                      <tr key={sub.subjectId} className="hover:bg-slate-50/50">
+                      .map((sub) => {
+                      const gradeInfo = sub.isValid
+                        ? getSubjectGrade(sub.marksObtained, sub.maxMarks)
+                        : null;
+                      return (
+                      <tr
+                        key={sub.subjectId}
+                        className={
+                          gradeInfo?.isArrear
+                            ? 'bg-rose-50/70'
+                            : 'hover:bg-slate-50/50'
+                        }
+                      >
                         <td className="px-2.5 py-2 font-bold text-slate-800 whitespace-nowrap">{sub.code}</td>
                         <td className="px-2.5 py-2 font-sans font-medium text-slate-900 leading-tight">
                           {sub.name}
@@ -346,17 +428,45 @@ export const ResultsPage: React.FC = () => {
                         </td>
                         <td className="px-1.5 py-2 text-center text-slate-600">{sub.maxMarks}</td>
                         <td className="px-1.5 py-2 text-center font-bold text-slate-800">{sub.credits}</td>
-                        <td className="px-1.5 py-2 text-center font-bold text-slate-900">
+                        <td
+                          className={`px-1.5 py-2 text-center font-bold ${
+                            gradeInfo?.isArrear ? 'text-rose-700' : 'text-slate-900'
+                          }`}
+                        >
                           {sub.marksObtained !== null ? sub.marksObtained : '—'}
                         </td>
-                        <td className="px-1.5 py-2 text-center text-csda-700 font-bold">
-                          {sub.gradePoint !== null ? sub.gradePoint.toFixed(2) : '—'}
+                        <td className="px-1.5 py-2 text-center font-bold whitespace-nowrap">
+                          {sub.gradePoint !== null ? (
+                            <span className="inline-flex items-center gap-1 justify-center">
+                              <span className={gradeInfo?.isArrear ? 'text-rose-700' : 'text-csda-700'}>
+                                {sub.gradePoint.toFixed(2)}
+                              </span>
+                              {gradeInfo && (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[9px] font-black border ${
+                                    gradeInfo.isArrear
+                                      ? 'bg-rose-600 text-white border-rose-600'
+                                      : gradeInfo.letter === 'O'
+                                      ? 'bg-amber-50 text-amber-800 border-amber-300'
+                                      : gradeInfo.letter === 'A+' || gradeInfo.letter === 'A'
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      : 'bg-slate-100 text-slate-700 border-slate-200'
+                                  }`}
+                                >
+                                  {gradeInfo.letter}
+                                </span>
+                              )}
+                            </span>
+                          ) : (
+                            '—'
+                          )}
                         </td>
                         <td className="px-1.5 py-2 text-center text-slate-900 font-bold">
                           {sub.weightedPoint !== null ? sub.weightedPoint.toFixed(2) : '—'}
                         </td>
                       </tr>
-                    ))}
+                    );
+                    })}
                   </tbody>
                 </table>
               </div>

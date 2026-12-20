@@ -1,5 +1,6 @@
 import React from 'react';
 import { SubjectCalculationDetail } from '../types';
+import { getSubjectGrade } from '../utils/classification';
 import { AlertCircle, FlaskConical, BookOpen, ShieldAlert, CheckCircle2 } from 'lucide-react';
 
 interface SubjectRowProps {
@@ -25,12 +26,16 @@ export const SubjectRow: React.FC<SubjectRowProps> = ({ detail, onMarkChange }) 
   } = detail;
 
   const isLab = category.includes('Practical') || code.toLowerCase().includes('lab');
+  const gradeInfo = isValid ? getSubjectGrade(marksObtained, maxMarks) : null;
+  const isArrear = Boolean(isIncludedInGPA && gradeInfo?.isArrear);
 
   return (
     <tr
       className={`border-b border-slate-100 transition-colors ${
         !isValid
           ? 'bg-red-50/60'
+          : isArrear
+          ? 'bg-rose-50/60 hover:bg-rose-50'
           : !isIncludedInGPA
           ? 'bg-slate-50/70 hover:bg-slate-100/60 text-slate-500'
           : marksObtained !== null
@@ -130,6 +135,11 @@ export const SubjectRow: React.FC<SubjectRowProps> = ({ detail, onMarkChange }) 
               <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
               <span>{errorMessage}</span>
             </div>
+          ) : isArrear ? (
+            <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-rose-700 mt-1">
+              <AlertCircle className="w-3 h-3 flex-shrink-0" />
+              <span>Below 40% (RA)</span>
+            </div>
           ) : marksObtained === null ? (
             <span className="block text-[10px] text-slate-400 mt-1 italic">
               {isIncludedInGPA ? 'Enter marks' : 'Optional record'}
@@ -138,16 +148,38 @@ export const SubjectRow: React.FC<SubjectRowProps> = ({ detail, onMarkChange }) 
         </div>
       </td>
 
-      {/* Grade Point */}
+      {/* Grade Point & Letter Grade */}
       <td className="px-4 sm:px-6 py-4 text-center font-mono font-semibold text-sm">
         {gradePoint !== null ? (
-          <span
-            className={`px-2.5 py-1 rounded-md text-xs font-bold ${
-              isIncludedInGPA ? 'text-csda-700 bg-csda-50' : 'text-slate-500 bg-slate-100'
-            }`}
-          >
-            {gradePoint.toFixed(2)}
-          </span>
+          <div className="inline-flex items-center justify-center gap-1.5 flex-wrap">
+            <span
+              className={`px-2.5 py-1 rounded-md text-xs font-bold ${
+                isArrear
+                  ? 'text-rose-700 bg-rose-100 border border-rose-200'
+                  : isIncludedInGPA
+                  ? 'text-csda-700 bg-csda-50'
+                  : 'text-slate-500 bg-slate-100'
+              }`}
+            >
+              {gradePoint.toFixed(2)}
+            </span>
+            {gradeInfo && isIncludedInGPA && (
+              <span
+                title={gradeInfo.label}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-black border ${
+                  gradeInfo.isArrear
+                    ? 'bg-rose-600 text-white border-rose-600'
+                    : gradeInfo.letter === 'O'
+                    ? 'bg-amber-50 text-amber-800 border-amber-300'
+                    : gradeInfo.letter === 'A+' || gradeInfo.letter === 'A'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-slate-100 text-slate-700 border-slate-200'
+                }`}
+              >
+                {gradeInfo.letter}
+              </span>
+            )}
+          </div>
         ) : (
           <span className="text-slate-300">—</span>
         )}

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { calculateTargetCgpaPlan, getDegreeClassification } from './classification';
+import {
+  calculateTargetCgpaPlan,
+  formatAcademicSummaryForCopy,
+  getDegreeClassification,
+  getSubjectGrade,
+} from './classification';
 
 describe('getDegreeClassification', () => {
   it('returns null for null or non-finite CGPA', () => {
@@ -93,5 +98,46 @@ describe('calculateTargetCgpaPlan', () => {
     });
     expect(invalid.status).toBe('invalid');
     expect(invalid.achievable).toBe(false);
+  });
+});
+
+describe('getSubjectGrade', () => {
+  it('returns null when marks are missing or invalid', () => {
+    expect(getSubjectGrade(null, 100)).toBeNull();
+    expect(getSubjectGrade(50, 0)).toBeNull();
+  });
+
+  it('assigns letter grades and flags below 40% as RA arrear', () => {
+    expect(getSubjectGrade(95, 100)).toMatchObject({ letter: 'O', isArrear: false });
+    expect(getSubjectGrade(40, 50)).toMatchObject({ letter: 'A+', isArrear: false });
+    expect(getSubjectGrade(72, 100)).toMatchObject({ letter: 'A', isArrear: false });
+    expect(getSubjectGrade(60, 100)).toMatchObject({ letter: 'B+', isArrear: false });
+    expect(getSubjectGrade(25, 50)).toMatchObject({ letter: 'B', isArrear: false });
+    expect(getSubjectGrade(40, 100)).toMatchObject({ letter: 'C', isArrear: false });
+    expect(getSubjectGrade(39, 100)).toMatchObject({ letter: 'RA', isArrear: true });
+    expect(getSubjectGrade(19, 50)).toMatchObject({ letter: 'RA', isArrear: true });
+  });
+});
+
+describe('formatAcademicSummaryForCopy', () => {
+  it('formats a clean 2-line resume summary with classification', () => {
+    const text = formatAcademicSummaryForCopy({
+      fullName: 'Vishnu Priya Chinnasamy',
+      rollNumber: '24CSD066',
+      yearCategory: '3rd Year',
+      summary: {
+        cgpa: 9.04,
+        displayCgpa: '9.04',
+        displayOverallPercentage: '90.32%',
+        completedCredits: 56,
+        totalEligibleCredits: 84,
+        completedSemestersCount: 4,
+      },
+    });
+    expect(text).toContain('Vishnu Priya Chinnasamy (24CSD066)');
+    expect(text).toContain('B.Sc. Computer Science with Data Analytics (3rd Year), KPRCAS');
+    expect(text).toContain('CGPA: 9.04 / 10.00 (90.32%)');
+    expect(text).toContain('First Class with Distinction');
+    expect(text).toContain('Credits: 56/84 (4/6 Semesters Completed)');
   });
 });

@@ -14,6 +14,7 @@ import { initialCurriculum } from '../data/curriculum';
 import { calculateTotalCurriculumCredits } from '../data/curriculum';
 import { calculateOverallSummary, calculateSemesterResults } from '../utils/calculation';
 import { getYearFromRollNumber } from '../utils/yearCategory';
+import { formatAcademicSummaryForCopy } from '../utils/classification';
 import { DashboardCard } from '../components/DashboardCard';
 import { SemesterCard } from '../components/SemesterCard';
 import { PerformanceChart } from '../components/PerformanceChart';
@@ -33,6 +34,8 @@ import {
   FolderOpen,
   UploadCloud,
   AlertTriangle,
+  Copy,
+  Check,
   Loader2,
   AlertCircle
 } from 'lucide-react';
@@ -46,6 +49,7 @@ export const DashboardPage: React.FC = () => {
   const [semesterResults, setSemesterResults] = useState<SemesterCalculationResult[]>([]);
   const [batchStats, setBatchStats] = useState<StudentBatchStats | null>(null);
   const [marksheets, setMarksheets] = useState<MarksheetRecord[]>([]);
+  const [copiedSummary, setCopiedSummary] = useState(false);
 
   useEffect(() => {
     const fetchAcademicData = async () => {
@@ -245,6 +249,40 @@ export const DashboardPage: React.FC = () => {
           <Settings className="w-4 h-4 text-slate-500" />
           <span>Account Settings</span>
         </Link>
+
+        {summary && (
+          <button
+            type="button"
+            onClick={async () => {
+              const text = formatAcademicSummaryForCopy({
+                fullName: user?.fullName,
+                rollNumber: user?.rollNumber,
+                yearCategory: getYearFromRollNumber(user?.rollNumber),
+                summary
+              });
+              try {
+                await navigator.clipboard.writeText(text);
+                setCopiedSummary(true);
+                setTimeout(() => setCopiedSummary(false), 2500);
+              } catch {
+                // ignore clipboard failure
+              }
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-emerald-400 hover:text-emerald-700 text-xs font-semibold shadow-sm transition-all whitespace-nowrap"
+          >
+            {copiedSummary ? (
+              <>
+                <Check className="w-4 h-4 text-emerald-600" />
+                <span className="text-emerald-700">Copied Summary!</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-4 h-4 text-emerald-600" />
+                <span>Copy Academic Summary</span>
+              </>
+            )}
+          </button>
+        )}
       </div>
 
       {/* Smart Marksheet & Verification Reminders */}

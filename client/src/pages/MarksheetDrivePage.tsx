@@ -16,6 +16,7 @@ import {
   FolderOpen
 } from 'lucide-react';
 import { marksheetService, formatFileSize } from '../services/marksheetService';
+import { compressMarksheetImageIfNeeded } from '../utils/imageCompression';
 import { MarksheetRecord } from '../types';
 import { MarksheetPreviewModal } from '../components/MarksheetPreviewModal';
 import { useAuth } from '../context/AuthContext';
@@ -82,14 +83,18 @@ export const MarksheetDrivePage: React.FC = () => {
     try {
       setBusySemester(semester);
       const isReupload = Boolean(marksheets[semester]);
-      const saved = await marksheetService.uploadMarksheet(semester, file);
+      const outcome = await compressMarksheetImageIfNeeded(file);
+      const saved = await marksheetService.uploadMarksheet(semester, outcome.file);
       setMarksheets((prev) => ({ ...prev, [semester]: saved }));
+      const compressionNote = outcome.wasCompressed
+        ? ` (auto-compressed ${formatFileSize(outcome.originalSize)} → ${formatFileSize(outcome.finalSize)})`
+        : '';
       setSuccessMsg(
         isReupload
-          ? `Semester ${semester} marksheet replaced successfully.`
-          : `Semester ${semester} marksheet uploaded successfully.`
+          ? `Semester ${semester} marksheet replaced successfully${compressionNote}.`
+          : `Semester ${semester} marksheet uploaded successfully${compressionNote}.`
       );
-      setTimeout(() => setSuccessMsg(null), 4000);
+      setTimeout(() => setSuccessMsg(null), 5000);
     } catch (err: any) {
       setErrorMsg(err.response?.data?.message || err.message || 'Upload failed.');
     } finally {
