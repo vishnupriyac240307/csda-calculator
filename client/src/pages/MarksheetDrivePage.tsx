@@ -19,6 +19,7 @@ import { marksheetService, formatFileSize } from '../services/marksheetService';
 import { compressMarksheetImageIfNeeded } from '../utils/imageCompression';
 import { MarksheetRecord } from '../types';
 import { MarksheetPreviewModal } from '../components/MarksheetPreviewModal';
+import { DepartmentNoticeBanner } from '../components/DepartmentNoticeBanner';
 import { useAuth } from '../context/AuthContext';
 
 const SEMESTERS = [1, 2, 3, 4, 5, 6];
@@ -186,6 +187,9 @@ export const MarksheetDrivePage: React.FC = () => {
           </span>
         </div>
       </div>
+
+      {/* Department Notice Banner (if published by Admin) */}
+      <DepartmentNoticeBanner />
 
       {/* Feedback Alerts */}
       {successMsg && (

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -15,8 +15,14 @@ import {
   User as UserIcon,
   ShieldCheck,
   Sun,
-  Moon
+  Moon,
+  Download
 } from 'lucide-react';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
 
 export const Header: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
@@ -24,6 +30,37 @@ export const Header: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [installPromptEvent, setInstallPromptEvent] =
+    useState<BeforeInstallPromptEvent | null>(null);
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPromptEvent(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setInstallPromptEvent(null);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (!installPromptEvent) return;
+    try {
+      await installPromptEvent.prompt();
+      const choice = await installPromptEvent.userChoice;
+      if (choice.outcome === 'accepted') {
+        setInstallPromptEvent(null);
+      }
+    } catch {
+      // ignore prompt cancellation
+    }
+  };
 
   const handleLogout = async () => {
     try {
@@ -163,6 +200,19 @@ export const Header: React.FC = () => {
                 </span>
               </div>
 
+              {/* PWA Install App Button (shown when browser supports install) */}
+              {installPromptEvent && (
+                <button
+                  type="button"
+                  onClick={handleInstallApp}
+                  title="Install CSDA Portal App"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-csda-50 hover:bg-csda-100 text-csda-700 border border-csda-200 text-xs font-bold transition-colors ml-1"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span className="hidden xl:inline">Install</span>
+                </button>
+              )}
+
               {/* Theme Switcher Button */}
               <button
                 type="button"
@@ -224,8 +274,19 @@ export const Header: React.FC = () => {
             </div>
           )}
 
-          {/* Mobile Theme Toggle + Hamburger button */}
+          {/* Mobile Install + Theme Toggle + Hamburger button */}
           <div className="md:hidden flex items-center gap-1.5">
+            {installPromptEvent && (
+              <button
+                type="button"
+                onClick={handleInstallApp}
+                title="Install CSDA Portal App"
+                aria-label="Install CSDA Portal App"
+                className="p-2 rounded-lg bg-csda-50 text-csda-700 border border-csda-200 transition-colors"
+              >
+                <Download className="w-5 h-5" />
+              </button>
+            )}
             <button
               type="button"
               onClick={toggleTheme}

@@ -5,6 +5,7 @@ import { UserProfile } from '../types';
 import { ProfileForm } from '../components/ProfileForm';
 import { ChangePasswordForm } from '../components/ChangePasswordForm';
 import { AdminCohortSettingsCard } from '../components/AdminCohortSettingsCard';
+import { AdminNoticeSettingsCard } from '../components/AdminNoticeSettingsCard';
 import {
   Settings,
   ShieldCheck,
@@ -79,8 +80,13 @@ export const SettingsPage: React.FC = () => {
       {/* Section 3: Security & Change Password */}
       <ChangePasswordForm />
 
-      {/* Section 3B (Admin Only): Academic Year & Admission Batch Rollover */}
-      {isAdmin && <AdminCohortSettingsCard />}
+      {/* Section 3B (Admin Only): Academic Year & Admission Batch Rollover + Department Notice */}
+      {isAdmin && (
+        <>
+          <AdminCohortSettingsCard />
+          <AdminNoticeSettingsCard />
+        </>
+      )}
 
       {/* Section 4: Account & Institutional Information */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">

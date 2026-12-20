@@ -160,6 +160,41 @@ export const TargetCgpaPlanner: React.FC<TargetCgpaPlannerProps> = ({ summary })
                 {plan.remainingSemestersCount === 1 ? 'semester' : 'semesters'} to finish with{' '}
                 <span className="font-bold text-slate-900">{plan.targetCgpa.toFixed(2)}</span> CGPA.
               </p>
+
+              {/* Practical Exam Marks Breakdown */}
+              {plan.requiredApproxPercentage !== null && (
+                <div className="pt-2.5 border-t border-blue-200/70">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-2">
+                    Concrete Marks Target per Subject Type
+                  </span>
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-lg bg-white border border-slate-200 px-2 py-2">
+                      <span className="block text-[10px] text-slate-500 font-semibold">
+                        100-Mark Paper
+                      </span>
+                      <span className="text-xs sm:text-sm font-black font-mono text-csda-700">
+                        ~{Math.min(100, Math.ceil(plan.requiredApproxPercentage))} / 100
+                      </span>
+                    </div>
+                    <div className="rounded-lg bg-white border border-slate-200 px-2 py-2">
+                      <span className="block text-[10px] text-slate-500 font-semibold">
+                        75-Mark Lab
+                      </span>
+                      <span className="text-xs sm:text-sm font-black font-mono text-csda-700">
+                        ~{Math.min(75, Math.ceil(plan.requiredApproxPercentage * 0.75))} / 75
+                      </span>
+                    </div>
+                    <div className="rounded-lg bg-white border border-slate-200 px-2 py-2">
+                      <span className="block text-[10px] text-slate-500 font-semibold">
+                        50-Mark Paper
+                      </span>
+                      <span className="text-xs sm:text-sm font-black font-mono text-csda-700">
+                        ~{Math.min(50, Math.ceil(plan.requiredApproxPercentage * 0.5))} / 50
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

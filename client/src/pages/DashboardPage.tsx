@@ -23,6 +23,8 @@ import { BatchRankBadges } from '../components/BatchRankBadges';
 import { SemesterSummary } from '../components/SemesterSummary';
 import { CgpaDashboardBanner } from '../components/CgpaDashboardBanner';
 import { TargetCgpaPlanner } from '../components/TargetCgpaPlanner';
+import { PortfolioReadinessCard } from '../components/PortfolioReadinessCard';
+import { DepartmentNoticeBanner } from '../components/DepartmentNoticeBanner';
 import {
   Award,
   BookOpen,
@@ -102,6 +104,9 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {/* Department Notice & Deadline Banner (Admin-managed) */}
+      <DepartmentNoticeBanner />
+
       {/* Welcome & Student Profile Header */}
       <div className="bg-gradient-to-r from-csda-900 via-csda-800 to-navy-900 rounded-2xl p-6 sm:p-8 text-white shadow-lg relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -366,8 +371,15 @@ export const DashboardPage: React.FC = () => {
         <CategoryBreakdownChart semesters={semesterResults} />
       </div>
 
-      {/* Target CGPA Planner */}
-      <TargetCgpaPlanner summary={summary} />
+      {/* Target CGPA Planner & Portfolio Readiness / Milestones */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <TargetCgpaPlanner summary={summary} />
+        <PortfolioReadinessCard
+          summary={summary}
+          semesters={semesterResults}
+          marksheets={marksheets}
+        />
+      </div>
 
       {/* 6 Semester Cards Grid */}
       <div>
