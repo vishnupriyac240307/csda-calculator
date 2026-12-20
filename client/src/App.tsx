@@ -18,6 +18,7 @@ import { ResultsPage } from './pages/ResultsPage';
 import { MarksheetDrivePage } from './pages/MarksheetDrivePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { VerifyTranscriptPage } from './pages/VerifyTranscriptPage';
 
 export const App: React.FC = () => {
   useEffect(() => {
@@ -37,6 +38,7 @@ export const App: React.FC = () => {
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/verify/:rollNumber" element={<VerifyTranscriptPage />} />
 
               {/* Student Only Protected Routes */}
               <Route

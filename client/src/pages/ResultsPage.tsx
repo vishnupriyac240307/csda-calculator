@@ -19,7 +19,10 @@ import {
   CheckCircle2,
   ShieldCheck,
   Copy,
-  Check
+  Check,
+  QrCode,
+  Share2,
+  X
 } from 'lucide-react';
 
 export const ResultsPage: React.FC = () => {
@@ -31,6 +34,8 @@ export const ResultsPage: React.FC = () => {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [generatedAt] = useState<string>(() => new Date().toLocaleString());
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
+  const [copiedVerifyUrl, setCopiedVerifyUrl] = useState(false);
   const [showResetAllModal, setShowResetAllModal] = useState(false);
   const [resetMessage, setResetMessage] = useState<string | null>(null);
 
@@ -61,31 +66,22 @@ export const ResultsPage: React.FC = () => {
     (m) => m.verificationStatus === 'verified'
   ).length;
   const classification = getDegreeClassification(summary?.cgpa ?? null);
+  const verificationUrl =
+    user?.rollNumber && typeof window !== 'undefined'
+      ? `${window.location.origin}/verify/${encodeURIComponent(user.rollNumber.toLowerCase())}`
+      : '';
 
   useEffect(() => {
-    if (!summary || !user) return;
-    const yearLabel = getYearFromRollNumber(user.rollNumber);
-    const payload = [
-      'KPRCAS CSDA OFFICIAL TRANSCRIPT STAMP',
-      `Name: ${user.fullName}`,
-      `Roll No: ${user.rollNumber} (${yearLabel})`,
-      `CGPA: ${summary.displayCgpa} | Overall: ${summary.displayOverallPercentage}`,
-      `Credits: ${summary.completedCredits}/${summary.totalEligibleCredits}`,
-      classification ? `Classification: ${classification.label}` : '',
-      `Verified Marksheets: ${verifiedMarksheetsCount}/${marksheets.length} uploaded`,
-      `Timestamp: ${generatedAt}`
-    ]
-      .filter(Boolean)
-      .join('\n');
+    if (!verificationUrl) return;
 
-    QRCode.toDataURL(payload, {
-      width: 140,
+    QRCode.toDataURL(verificationUrl, {
+      width: 240,
       margin: 1,
       color: { dark: '#0f172a', light: '#ffffff' }
     })
       .then(setQrDataUrl)
       .catch(() => setQrDataUrl(''));
-  }, [summary, user, verifiedMarksheetsCount, marksheets.length, classification, generatedAt]);
+  }, [verificationUrl]);
 
   const handlePrint = () => {
     // Inject A4 Portrait styles with tight print margins and multi-page support
@@ -187,6 +183,16 @@ export const ResultsPage: React.FC = () => {
                 <span>Copy Summary</span>
               </>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowQrModal(true)}
+            disabled={!qrDataUrl}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 hover:border-indigo-400 hover:text-indigo-700 text-slate-700 text-xs font-semibold shadow-2xs transition-colors disabled:opacity-50"
+          >
+            <QrCode className="w-4 h-4 text-indigo-600" />
+            <span>Verification QR</span>
           </button>
 
           <button
@@ -492,7 +498,12 @@ export const ResultsPage: React.FC = () => {
           </div>
 
           {qrDataUrl && (
-            <div className="flex items-center gap-3.5 p-3 rounded-xl bg-slate-50 border border-slate-200 self-start sm:self-center shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowQrModal(true)}
+              title="Open Scannable Verification QR Code"
+              className="flex items-center gap-3.5 p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-indigo-300 transition-colors self-start sm:self-center shrink-0 text-left"
+            >
               <img
                 src={qrDataUrl}
                 alt="Transcript Verification QR Code"
@@ -517,10 +528,86 @@ export const ResultsPage: React.FC = () => {
                   </span>
                 </p>
               </div>
-            </div>
+            </button>
           )}
         </div>
       </div>
+
+      {/* Scannable Verification QR Code Modal */}
+      {showQrModal && qrDataUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print"
+          onClick={() => setShowQrModal(false)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-5 animate-in fade-in zoom-in-95"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-extrabold text-slate-900">
+                Scannable Verification QR Code
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowQrModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                aria-label="Close QR Modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex justify-center">
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
+                <img
+                  src={qrDataUrl}
+                  alt={`Verification QR Code for ${user?.rollNumber}`}
+                  className="w-52 h-52 sm:w-56 sm:h-56"
+                />
+              </div>
+            </div>
+
+            <p className="text-center text-xs sm:text-sm text-slate-600 leading-relaxed px-2">
+              Scan to open and verify{' '}
+              <span className="font-bold text-slate-900">{user?.fullName}&apos;s</span> live official
+              CSDA academic transcript.
+            </p>
+
+            <div className="rounded-xl bg-slate-100 border border-slate-200 px-3.5 py-2.5 text-center">
+              <p className="font-mono text-xs text-slate-700 break-all select-all">
+                {verificationUrl}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={async () => {
+                if (!verificationUrl) return;
+                try {
+                  await navigator.clipboard.writeText(verificationUrl);
+                  setCopiedVerifyUrl(true);
+                  setTimeout(() => setCopiedVerifyUrl(false), 2500);
+                } catch {
+                  // ignore clipboard error
+                }
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm transition-colors"
+            >
+              {copiedVerifyUrl ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  <span>Copied Verification URL!</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="w-4 h-4" />
+                  <span>Copy Verification URL</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Confirmation Dialog for Reset All */}
       {showResetAllModal && (
