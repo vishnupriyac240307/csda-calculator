@@ -2,31 +2,22 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { academicService } from '../services/academicService';
 import { curriculumService } from '../services/curriculumService';
-import { marksheetService } from '../services/marksheetService';
 import {
   CurriculumConfig,
-  MarksheetRecord,
   SemesterCalculationResult,
   SubjectMarkEntry
 } from '../types';
 import { initialCurriculum, getSemesterSubjects } from '../data/curriculum';
 import { calculateSemesterResults, validateMarks } from '../utils/calculation';
-import {
-  extractMarksFromFile,
-  extractMarksFromSignedUrl,
-  OcrExtractionResult
-} from '../utils/marksheetOcr';
 import { SubjectTable } from '../components/SubjectTable';
 import { SGPAResult } from '../components/SGPAResult';
-import { OcrAutoFillModal } from '../components/OcrAutoFillModal';
 import {
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
   Loader2,
   Sparkles,
-  CheckCircle2,
-  Upload
+  CheckCircle2
 } from 'lucide-react';
 
 export const SemesterPage: React.FC = () => {
@@ -43,27 +34,14 @@ export const SemesterPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined);
-  const [uploadedMarksheets, setUploadedMarksheets] = useState<Record<number, MarksheetRecord>>({});
-  const [ocrModal, setOcrModal] = useState<{
-    fileName: string;
-    isScanning: boolean;
-    stage: string;
-    percent: number;
-    error: string | null;
-    result: OcrExtractionResult | null;
-  } | null>(null);
 
-  const ocrFileInputRef = useRef<HTMLInputElement | null>(null);
   // Debounce timer ref
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Fetch all semesters completed status
   const fetchAllSemestersStatus = async () => {
     try {
-      const [allRes, docs] = await Promise.all([
-        academicService.getAllAcademicRecords(),
-        marksheetService.getMyMarksheets().catch(() => [] as MarksheetRecord[])
-      ]);
+      const allRes = await academicService.getAllAcademicRecords();
       if (allRes.success && allRes.data?.semesterResults) {
         const map: Record<number, boolean> = {};
         for (const sr of allRes.data.semesterResults) {
@@ -71,11 +49,6 @@ export const SemesterPage: React.FC = () => {
         }
         setCompletedSemesters(map);
       }
-      const docsBySem: Record<number, MarksheetRecord> = {};
-      for (const doc of docs) {
-        docsBySem[doc.semesterNumber] = doc;
-      }
-      setUploadedMarksheets(docsBySem);
     } catch {
       // ignore
     }
@@ -221,93 +194,6 @@ export const SemesterPage: React.FC = () => {
     setSearchParams({ sem: semNum.toString() });
   };
 
-  const runSemesterOcr = async (
-    fileName: string,
-    scanner: (onProgress: (stage: string, pct?: number) => void) => Promise<OcrExtractionResult>
-  ) => {
-    setOcrModal({
-      fileName,
-      isScanning: true,
-      stage: 'Preparing marksheet OCR scanner...',
-      percent: 8,
-      error: null,
-      result: null
-    });
-
-    try {
-      const result = await scanner((stage, pct) => {
-        setOcrModal((prev) =>
-          prev
-            ? {
-                ...prev,
-                stage,
-                percent: typeof pct === 'number' ? pct : prev.percent
-              }
-            : prev
-        );
-      });
-
-      setOcrModal((prev) =>
-        prev ? { ...prev, isScanning: false, stage: 'Complete', percent: 100, result } : prev
-      );
-    } catch (err: any) {
-      setOcrModal((prev) =>
-        prev
-          ? {
-              ...prev,
-              isScanning: false,
-              error: err?.message || 'Unable to scan this marksheet file.'
-            }
-          : prev
-      );
-    }
-  };
-
-  const handleAutoFillFromUploaded = async () => {
-    const doc = uploadedMarksheets[activeSemester];
-    if (!doc) {
-      ocrFileInputRef.current?.click();
-      return;
-    }
-
-    const subjects = getSemesterSubjects(activeSemester, curriculum);
-    await runSemesterOcr(doc.fileName, async (onProgress) => {
-      const signedUrl = await marksheetService.getSignedUrl(doc.filePath);
-      return extractMarksFromSignedUrl(
-        signedUrl,
-        doc.mimeType,
-        doc.fileName,
-        activeSemester,
-        subjects,
-        onProgress
-      );
-    });
-  };
-
-  const handleLocalOcrFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
-    const subjects = getSemesterSubjects(activeSemester, curriculum);
-    await runSemesterOcr(file.name, (onProgress) =>
-      extractMarksFromFile(file, file.type, file.name, activeSemester, subjects, onProgress)
-    );
-  };
-
-  const handleApplyOcrMarks = async (entries: SubjectMarkEntry[]) => {
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-    }
-    const subjectDefs = getSemesterSubjects(activeSemester, curriculum);
-    setUserMarks(entries);
-    const liveCalc = calculateSemesterResults(activeSemester, subjectDefs, entries);
-    setCalculation(liveCalc);
-    setCompletedSemesters((prev) => ({ ...prev, [activeSemester]: liveCalc.isCompleted }));
-    await persistMarks(activeSemester, entries);
-    setOcrModal(null);
-  };
-
   if (loading) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center">
@@ -411,35 +297,9 @@ export const SemesterPage: React.FC = () => {
           </span>
         </div>
 
-        <div className="flex items-center gap-3 flex-wrap">
-          <input
-            ref={ocrFileInputRef}
-            type="file"
-            accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
-            className="hidden"
-            onChange={handleLocalOcrFileSelected}
-          />
-          <button
-            type="button"
-            onClick={handleAutoFillFromUploaded}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold transition-colors"
-          >
-            {uploadedMarksheets[activeSemester] ? (
-              <Sparkles className="w-3.5 h-3.5" />
-            ) : (
-              <Upload className="w-3.5 h-3.5" />
-            )}
-            <span>
-              {uploadedMarksheets[activeSemester]
-                ? 'Auto-Fill from Uploaded Marksheet'
-                : 'Auto-Fill from Marksheet File (OCR)'}
-            </span>
-          </button>
-
-          <div className="flex items-center gap-1.5 text-slate-500">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span>Core + Allied + Skill Based official CSDA courses</span>
-          </div>
+        <div className="flex items-center gap-1.5 text-slate-500">
+          <ShieldCheck className="w-4 h-4 text-emerald-600" />
+          <span>Core + Allied + Skill Based official CSDA courses</span>
         </div>
       </div>
 
@@ -451,21 +311,6 @@ export const SemesterPage: React.FC = () => {
           isSaving={saveStatus === 'saving'}
         />
       )}
-
-      {/* OCR Auto-Fill Review Modal */}
-      <OcrAutoFillModal
-        isOpen={Boolean(ocrModal)}
-        semester={activeSemester}
-        fileName={ocrModal?.fileName}
-        isScanning={Boolean(ocrModal?.isScanning)}
-        scanStage={ocrModal?.stage}
-        scanPercent={ocrModal?.percent}
-        scanError={ocrModal?.error}
-        result={ocrModal?.result || null}
-        existingMarks={Object.fromEntries(userMarks.map((m) => [m.subjectId, m.marksObtained]))}
-        onClose={() => setOcrModal(null)}
-        onApply={handleApplyOcrMarks}
-      />
     </div>
   );
 };

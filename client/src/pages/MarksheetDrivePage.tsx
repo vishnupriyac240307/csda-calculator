@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   HardDrive,
   Upload,
@@ -16,22 +15,12 @@ import {
   Loader2,
   FolderOpen,
   MessageSquare,
-  Send,
-  Sparkles
+  Send
 } from 'lucide-react';
 import { marksheetService, formatFileSize } from '../services/marksheetService';
-import { academicService } from '../services/academicService';
-import { curriculumService } from '../services/curriculumService';
-import { getSemesterSubjects, initialCurriculum } from '../data/curriculum';
 import { compressMarksheetImageIfNeeded } from '../utils/imageCompression';
-import {
-  extractMarksFromFile,
-  extractMarksFromSignedUrl,
-  OcrExtractionResult
-} from '../utils/marksheetOcr';
-import { CurriculumConfig, MarksheetRecord, SubjectDefinition, SubjectMarkEntry } from '../types';
+import { MarksheetRecord } from '../types';
 import { MarksheetPreviewModal } from '../components/MarksheetPreviewModal';
-import { OcrAutoFillModal } from '../components/OcrAutoFillModal';
 import { DepartmentNoticeBanner } from '../components/DepartmentNoticeBanner';
 import { useAuth } from '../context/AuthContext';
 
@@ -39,8 +28,6 @@ const SEMESTERS = [1, 2, 3, 4, 5, 6];
 
 export const MarksheetDrivePage: React.FC = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const [curriculum, setCurriculum] = useState<CurriculumConfig>(initialCurriculum);
   const [marksheets, setMarksheets] = useState<Record<number, MarksheetRecord>>({});
   const [loading, setLoading] = useState(true);
   const [busySemester, setBusySemester] = useState<number | null>(null);
@@ -53,17 +40,6 @@ export const MarksheetDrivePage: React.FC = () => {
   const [noteDrafts, setNoteDrafts] = useState<Record<number, string>>({});
   const [editingNoteSem, setEditingNoteSem] = useState<number | null>(null);
   const [savingNoteSem, setSavingNoteSem] = useState<number | null>(null);
-
-  const [ocrModal, setOcrModal] = useState<{
-    semester: number;
-    fileName: string;
-    isScanning: boolean;
-    stage: string;
-    percent: number;
-    error: string | null;
-    result: OcrExtractionResult | null;
-    existingMarks: Record<string, number | null>;
-  } | null>(null);
 
   const [previewDoc, setPreviewDoc] = useState<{
     fileName: string;
@@ -124,119 +100,7 @@ export const MarksheetDrivePage: React.FC = () => {
 
   useEffect(() => {
     fetchMarksheets();
-    curriculumService
-      .getCurriculum()
-      .then((res) => {
-        if (res.success && res.curriculum) {
-          setCurriculum(res.curriculum);
-        }
-      })
-      .catch(() => null);
   }, []);
-
-  const runOcrAutoFill = async (
-    semester: number,
-    fileName: string,
-    scanner: (
-      subjects: SubjectDefinition[],
-      onProgress: (stage: string, pct?: number) => void
-    ) => Promise<OcrExtractionResult>
-  ) => {
-    const subjects = getSemesterSubjects(semester, curriculum);
-
-    setOcrModal({
-      semester,
-      fileName,
-      isScanning: true,
-      stage: 'Preparing marksheet OCR scanner...',
-      percent: 8,
-      error: null,
-      result: null,
-      existingMarks: {}
-    });
-
-    try {
-      const [semRes, result] = await Promise.all([
-        academicService.getSemesterRecord(semester).catch(() => null),
-        scanner(subjects, (stage, pct) => {
-          setOcrModal((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  stage,
-                  percent: typeof pct === 'number' ? pct : prev.percent
-                }
-              : prev
-          );
-        })
-      ]);
-
-      const existingMap: Record<string, number | null> = {};
-      if (semRes?.success && semRes.data?.record?.marks) {
-        for (const m of semRes.data.record.marks as SubjectMarkEntry[]) {
-          existingMap[m.subjectId] = m.marksObtained;
-        }
-      }
-
-      setOcrModal((prev) =>
-        prev
-          ? {
-              ...prev,
-              isScanning: false,
-              stage: 'Complete',
-              percent: 100,
-              result,
-              existingMarks: existingMap
-            }
-          : prev
-      );
-    } catch (err: any) {
-      setOcrModal((prev) =>
-        prev
-          ? {
-              ...prev,
-              isScanning: false,
-              error: err?.message || 'Unable to scan this marksheet file.'
-            }
-          : prev
-      );
-    }
-  };
-
-  const handleScanExisting = async (semester: number) => {
-    const doc = marksheets[semester];
-    if (!doc) return;
-
-    await runOcrAutoFill(semester, doc.fileName, async (subjects, onProgress) => {
-      const signedUrl = await marksheetService.getSignedUrl(doc.filePath);
-      return extractMarksFromSignedUrl(
-        signedUrl,
-        doc.mimeType,
-        doc.fileName,
-        semester,
-        subjects,
-        onProgress
-      );
-    });
-  };
-
-  const handleApplyOcrMarks = async (
-    entries: SubjectMarkEntry[],
-    openSemesterTable: boolean
-  ) => {
-    if (!ocrModal) return;
-    const sem = ocrModal.semester;
-    await academicService.saveSemesterMarks(sem, entries);
-    setOcrModal(null);
-
-    if (openSemesterTable) {
-      navigate(`/semesters?sem=${sem}`);
-      return;
-    }
-
-    setSuccessMsg(`Semester ${sem} marks auto-filled and saved from your marksheet!`);
-    setTimeout(() => setSuccessMsg(null), 5000);
-  };
 
   const triggerFilePicker = (semester: number) => {
     const input = fileInputRefs.current[semester];
@@ -295,11 +159,6 @@ export const MarksheetDrivePage: React.FC = () => {
           : `Semester ${semester} marksheet uploaded successfully${compressionNote}.`
       );
       setTimeout(() => setSuccessMsg(null), 5000);
-
-      // Automatically extract marks from the uploaded file so students can auto-fill with one click
-      void runOcrAutoFill(semester, file.name, (subjects, onProgress) =>
-        extractMarksFromFile(file, file.type, file.name, semester, subjects, onProgress)
-      );
     } catch (err: any) {
       setErrorMsg(err.response?.data?.message || err.message || 'Upload failed.');
     } finally {
@@ -706,17 +565,6 @@ export const MarksheetDrivePage: React.FC = () => {
                   <>
                     <button
                       type="button"
-                      onClick={() => handleScanExisting(sem)}
-                      disabled={isBusy}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition-colors disabled:opacity-50"
-                      title="Extract subject marks with OCR and auto-fill Semester Marks"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>Scan Marks</span>
-                    </button>
-
-                    <button
-                      type="button"
                       onClick={() => handleView(sem)}
                       disabled={isBusy || isPreviewLoading}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-csda-50 hover:bg-csda-100 text-csda-700 border border-csda-200 text-xs font-bold transition-colors disabled:opacity-50"
@@ -815,21 +663,6 @@ export const MarksheetDrivePage: React.FC = () => {
 
       {/* Document Preview Modal */}
       <MarksheetPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
-
-      {/* OCR Auto-Fill Review Modal */}
-      <OcrAutoFillModal
-        isOpen={Boolean(ocrModal)}
-        semester={ocrModal?.semester || 1}
-        fileName={ocrModal?.fileName}
-        isScanning={Boolean(ocrModal?.isScanning)}
-        scanStage={ocrModal?.stage}
-        scanPercent={ocrModal?.percent}
-        scanError={ocrModal?.error}
-        result={ocrModal?.result || null}
-        existingMarks={ocrModal?.existingMarks || {}}
-        onClose={() => setOcrModal(null)}
-        onApply={handleApplyOcrMarks}
-      />
     </div>
   );
 };
