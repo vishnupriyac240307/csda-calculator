@@ -1,6 +1,12 @@
 import { supabase } from '../lib/supabase';
 import { UserProfile } from '../types';
-import { formatRollRequirementMessage, isValidCsdaRollNumber, isValidKprcasEmail } from '../utils/yearCategory';
+import {
+  formatRollRequirementMessage,
+  getActiveCohortConfig,
+  isValidCsdaRollNumber,
+  isValidKprcasEmail
+} from '../utils/yearCategory';
+import { cohortService } from './cohortService';
 import { createServiceError, mapProfileRow } from './supabaseHelpers';
 
 export interface RegisterData {
@@ -90,12 +96,21 @@ export const authService = {
       throw createServiceError('All fields are required. Please fill in all information.', 400);
     }
 
+    const cleanName = data.fullName.trim();
     const cleanEmail = data.email.trim().toLowerCase();
     const cleanRoll = data.rollNumber.trim().toUpperCase();
     const cleanUsername = data.username.trim().toLowerCase();
 
-    if (!isValidCsdaRollNumber(cleanRoll)) {
-      throw createServiceError(formatRollRequirementMessage(), 400);
+    if (cleanName.length < 2) {
+      throw createServiceError('Full name must be at least 2 characters long.', 400);
+    }
+
+    const activeCohort = await cohortService
+      .fetchCohortConfig()
+      .catch(() => getActiveCohortConfig());
+
+    if (!isValidCsdaRollNumber(cleanRoll, activeCohort)) {
+      throw createServiceError(formatRollRequirementMessage(activeCohort), 400);
     }
 
     if (!isValidKprcasEmail(cleanEmail)) {
@@ -141,10 +156,9 @@ export const authService = {
       options: {
         emailRedirectTo,
         data: {
-          full_name: data.fullName.trim(),
+          full_name: cleanName,
           register_number: cleanRoll,
-          username: cleanUsername,
-          phone_number: ''
+          username: cleanUsername
         }
       }
     });
@@ -155,6 +169,12 @@ export const authService = {
         throw createServiceError(
           'Too many verification emails sent recently. Please wait a few minutes and try again.',
           429
+        );
+      }
+      if (msg.toLowerCase().includes('database error saving new user')) {
+        throw createServiceError(
+          'Account registration encountered a server profile setup error. Please check your details and try again or contact the department admin.',
+          500
         );
       }
       throw createServiceError(msg, 400);

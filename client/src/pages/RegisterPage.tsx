@@ -73,6 +73,11 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
+    if (cleanName.length < 2) {
+      setErrorMessage('Full name must be at least 2 characters long.');
+      return;
+    }
+
     if (!isValidCsdaRollNumber(cleanRoll, cohort)) {
       setErrorMessage(formatRollRequirementMessage(cohort));
       return;
