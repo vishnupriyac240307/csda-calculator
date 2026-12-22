@@ -42,6 +42,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const { data: listener } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
         setUser(null);
+      } else if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+        void refreshUser();
       }
     });
 
