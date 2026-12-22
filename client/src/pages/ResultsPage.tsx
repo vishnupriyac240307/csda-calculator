@@ -9,6 +9,7 @@ import {
   getSubjectGrade
 } from '../utils/classification';
 import { getYearFromRollNumber } from '../utils/yearCategory';
+import { downloadAchievementCardPng } from '../utils/achievementCardPng';
 import { MarksheetRecord, OverallAcademicSummary, SemesterCalculationResult } from '../types';
 import {
   Printer,
@@ -22,6 +23,7 @@ import {
   Check,
   QrCode,
   Share2,
+  ImageDown,
   X
 } from 'lucide-react';
 
@@ -34,6 +36,7 @@ export const ResultsPage: React.FC = () => {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [generatedAt] = useState<string>(() => new Date().toLocaleString());
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [exportingCard, setExportingCard] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [copiedVerifyUrl, setCopiedVerifyUrl] = useState(false);
   const [showResetAllModal, setShowResetAllModal] = useState(false);
@@ -194,6 +197,37 @@ export const ResultsPage: React.FC = () => {
             <QrCode className="w-4 h-4 text-indigo-600" />
             <span>Verification QR</span>
           </button>
+
+          {summary && user && (
+            <button
+              type="button"
+              disabled={exportingCard}
+              onClick={async () => {
+                try {
+                  setExportingCard(true);
+                  await downloadAchievementCardPng({
+                    fullName: user.fullName,
+                    rollNumber: user.rollNumber,
+                    yearCategory: getYearFromRollNumber(user.rollNumber),
+                    summary,
+                    semesters: semesterResults,
+                    verifiedMarksheetsCount,
+                    verificationUrl
+                  });
+                } finally {
+                  setExportingCard(false);
+                }
+              }}
+              className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 hover:border-emerald-400 hover:text-emerald-700 text-slate-700 text-xs font-semibold shadow-2xs transition-colors disabled:opacity-60"
+            >
+              {exportingCard ? (
+                <Loader2 className="w-4 h-4 text-emerald-600 animate-spin" />
+              ) : (
+                <ImageDown className="w-4 h-4 text-emerald-600" />
+              )}
+              <span>{exportingCard ? 'Generating...' : 'Save Card (PNG)'}</span>
+            </button>
+          )}
 
           <button
             onClick={handlePrint}

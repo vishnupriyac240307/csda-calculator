@@ -182,6 +182,7 @@ export interface MarksheetRecord {
   updatedAt: string;
   verificationStatus: MarksheetVerificationStatus;
   adminRemark: string;
+  studentNote: string;
   verifiedAt?: string | null;
 }
 

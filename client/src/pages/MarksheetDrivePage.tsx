@@ -13,7 +13,9 @@ import {
   Clock,
   ShieldCheck,
   Loader2,
-  FolderOpen
+  FolderOpen,
+  MessageSquare,
+  Send
 } from 'lucide-react';
 import { marksheetService, formatFileSize } from '../services/marksheetService';
 import { compressMarksheetImageIfNeeded } from '../utils/imageCompression';
@@ -33,6 +35,11 @@ export const MarksheetDrivePage: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [deleteTargetSem, setDeleteTargetSem] = useState<number | null>(null);
+  const [dragOverSem, setDragOverSem] = useState<number | null>(null);
+  const [thumbnailUrls, setThumbnailUrls] = useState<Record<number, string>>({});
+  const [noteDrafts, setNoteDrafts] = useState<Record<number, string>>({});
+  const [editingNoteSem, setEditingNoteSem] = useState<number | null>(null);
+  const [savingNoteSem, setSavingNoteSem] = useState<number | null>(null);
 
   const [previewDoc, setPreviewDoc] = useState<{
     fileName: string;
@@ -45,16 +52,45 @@ export const MarksheetDrivePage: React.FC = () => {
 
   const fileInputRefs = useRef<Record<number, HTMLInputElement | null>>({});
 
+  const refreshImageThumbnails = async (records: MarksheetRecord[]) => {
+    const imageDocs = records.filter((item) => item.mimeType.startsWith('image/'));
+    if (imageDocs.length === 0) {
+      setThumbnailUrls({});
+      return;
+    }
+
+    const entries = await Promise.all(
+      imageDocs.map(async (item) => {
+        try {
+          const url = await marksheetService.getSignedUrl(item.filePath);
+          return [item.semesterNumber, url] as const;
+        } catch {
+          return [item.semesterNumber, ''] as const;
+        }
+      })
+    );
+
+    const nextThumbs: Record<number, string> = {};
+    for (const [sem, url] of entries) {
+      if (url) nextThumbs[sem] = url;
+    }
+    setThumbnailUrls(nextThumbs);
+  };
+
   const fetchMarksheets = async () => {
     try {
       setLoading(true);
       setErrorMsg(null);
       const list = await marksheetService.getMyMarksheets();
       const bySem: Record<number, MarksheetRecord> = {};
+      const notesBySem: Record<number, string> = {};
       for (const item of list) {
         bySem[item.semesterNumber] = item;
+        notesBySem[item.semesterNumber] = item.studentNote || '';
       }
       setMarksheets(bySem);
+      setNoteDrafts(notesBySem);
+      void refreshImageThumbnails(list);
     } catch (err: any) {
       setErrorMsg(err.response?.data?.message || 'Failed to load your Marksheet Drive.');
     } finally {
@@ -74,9 +110,18 @@ export const MarksheetDrivePage: React.FC = () => {
     }
   };
 
-  const handleFileSelected = async (semester: number, e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const isSupportedMarksheetFile = (file: File): boolean => {
+    const allowedMime = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+    if (allowedMime.includes(file.type)) return true;
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    return ['pdf', 'jpg', 'jpeg', 'png', 'webp'].includes(ext);
+  };
+
+  const uploadMarksheetFile = async (semester: number, file: File) => {
+    if (!isSupportedMarksheetFile(file)) {
+      setErrorMsg('Unsupported file format. Please drop or select a PDF, JPG, PNG, or WEBP file.');
+      return;
+    }
 
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -85,8 +130,26 @@ export const MarksheetDrivePage: React.FC = () => {
       setBusySemester(semester);
       const isReupload = Boolean(marksheets[semester]);
       const outcome = await compressMarksheetImageIfNeeded(file);
-      const saved = await marksheetService.uploadMarksheet(semester, outcome.file);
+      const existingNote = (marksheets[semester]?.studentNote || noteDrafts[semester] || '').trim();
+      const saved = await marksheetService.uploadMarksheet(semester, outcome.file, existingNote);
       setMarksheets((prev) => ({ ...prev, [semester]: saved }));
+      setNoteDrafts((prev) => ({ ...prev, [semester]: saved.studentNote || '' }));
+
+      if (saved.mimeType.startsWith('image/')) {
+        try {
+          const thumbUrl = await marksheetService.getSignedUrl(saved.filePath);
+          setThumbnailUrls((prev) => ({ ...prev, [semester]: thumbUrl }));
+        } catch {
+          // ignore thumbnail fetch failure
+        }
+      } else {
+        setThumbnailUrls((prev) => {
+          const next = { ...prev };
+          delete next[semester];
+          return next;
+        });
+      }
+
       const compressionNote = outcome.wasCompressed
         ? ` (auto-compressed ${formatFileSize(outcome.originalSize)} → ${formatFileSize(outcome.finalSize)})`
         : '';
@@ -100,6 +163,39 @@ export const MarksheetDrivePage: React.FC = () => {
       setErrorMsg(err.response?.data?.message || err.message || 'Upload failed.');
     } finally {
       setBusySemester(null);
+    }
+  };
+
+  const handleFileSelected = async (semester: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await uploadMarksheetFile(semester, file);
+  };
+
+  const handleSaveStudentNote = async (semester: number) => {
+    const doc = marksheets[semester];
+    if (!doc) return;
+
+    const noteText = (noteDrafts[semester] || '').trim();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    try {
+      setSavingNoteSem(semester);
+      const updated = await marksheetService.saveStudentNote(doc.id, noteText);
+      setMarksheets((prev) => ({ ...prev, [semester]: updated }));
+      setNoteDrafts((prev) => ({ ...prev, [semester]: updated.studentNote || '' }));
+      setEditingNoteSem(null);
+      setSuccessMsg(
+        noteText
+          ? `Clarification note saved for Semester ${semester} marksheet.`
+          : `Clarification note cleared for Semester ${semester} marksheet.`
+      );
+      setTimeout(() => setSuccessMsg(null), 4000);
+    } catch (err: any) {
+      setErrorMsg(err.response?.data?.message || err.message || 'Failed to save note.');
+    } finally {
+      setSavingNoteSem(null);
     }
   };
 
@@ -141,6 +237,19 @@ export const MarksheetDrivePage: React.FC = () => {
         delete next[semester];
         return next;
       });
+      setThumbnailUrls((prev) => {
+        const next = { ...prev };
+        delete next[semester];
+        return next;
+      });
+      setNoteDrafts((prev) => {
+        const next = { ...prev };
+        delete next[semester];
+        return next;
+      });
+      if (editingNoteSem === semester) {
+        setEditingNoteSem(null);
+      }
       setSuccessMsg(`Semester ${semester} marksheet deleted.`);
       setTimeout(() => setSuccessMsg(null), 4000);
     } catch (err: any) {
@@ -213,11 +322,42 @@ export const MarksheetDrivePage: React.FC = () => {
           const isBusy = busySemester === sem;
           const isPreviewLoading = previewLoadingSem === sem;
           const isPdf = doc?.mimeType === 'application/pdf';
+          const thumbUrl = thumbnailUrls[sem];
+          const isDragOver = dragOverSem === sem;
+          const isEditingNote = editingNoteSem === sem;
+          const isSavingNote = savingNoteSem === sem;
 
           return (
             <div
               key={sem}
-              className="p-5 sm:px-6 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!isBusy && dragOverSem !== sem) {
+                  setDragOverSem(sem);
+                }
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+                setDragOverSem((prev) => (prev === sem ? null : prev));
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setDragOverSem(null);
+                if (isBusy) return;
+                const droppedFile = e.dataTransfer.files?.[0];
+                if (droppedFile) {
+                  void uploadMarksheetFile(sem, droppedFile);
+                }
+              }}
+              className={`p-5 sm:px-6 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors ${
+                isDragOver
+                  ? 'bg-csda-50/70 ring-2 ring-inset ring-csda-500'
+                  : 'hover:bg-slate-50/70'
+              }`}
             >
               {/* Hidden File Input per Semester */}
               <input
@@ -231,26 +371,43 @@ export const MarksheetDrivePage: React.FC = () => {
               />
 
               {/* Left Info */}
-              <div className="flex items-start sm:items-center gap-4 min-w-0">
-                <div
-                  className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 border ${
-                    doc
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                      : 'bg-slate-100 border-slate-200 text-slate-400'
-                  }`}
-                >
-                  {doc ? (
-                    isPdf ? (
-                      <FileText className="w-6 h-6" />
+              <div className="flex items-start sm:items-center gap-4 min-w-0 flex-1">
+                {doc && !isPdf && thumbUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => handleView(sem)}
+                    title={`Preview Semester ${sem} marksheet`}
+                    className="w-14 h-14 rounded-xl overflow-hidden flex-shrink-0 border border-emerald-200 bg-slate-100 shadow-xs hover:ring-2 hover:ring-csda-500 transition-all"
+                  >
+                    <img
+                      src={thumbUrl}
+                      alt={`Semester ${sem} marksheet thumbnail`}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ) : (
+                  <div
+                    className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 border ${
+                      isDragOver
+                        ? 'bg-csda-100 border-csda-400 text-csda-700'
+                        : doc
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                        : 'bg-slate-100 border-slate-200 text-slate-400'
+                    }`}
+                  >
+                    {doc ? (
+                      isPdf ? (
+                        <FileText className="w-6 h-6" />
+                      ) : (
+                        <ImageIcon className="w-6 h-6" />
+                      )
                     ) : (
-                      <ImageIcon className="w-6 h-6" />
-                    )
-                  ) : (
-                    <FolderOpen className="w-6 h-6" />
-                  )}
-                </div>
+                      <FolderOpen className="w-6 h-6" />
+                    )}
+                  </div>
+                )}
 
-                <div className="min-w-0 space-y-1">
+                <div className="min-w-0 space-y-1 flex-1">
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <h2 className="text-sm sm:text-base font-bold text-slate-900">
                       Semester {sem} Marksheet
@@ -295,24 +452,108 @@ export const MarksheetDrivePage: React.FC = () => {
                   )}
 
                   {doc ? (
-                    <div className="flex items-center gap-2 text-xs text-slate-500 flex-wrap font-mono">
-                      <span className="font-sans font-semibold text-slate-700 truncate max-w-[240px] sm:max-w-[340px]">
-                        {doc.fileName}
-                      </span>
-                      <span>•</span>
-                      <span>{formatFileSize(doc.fileSize)}</span>
-                      <span>•</span>
-                      <span>
-                        {new Date(doc.uploadedAt).toLocaleDateString(undefined, {
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric'
-                        })}
-                      </span>
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-xs text-slate-500 flex-wrap font-mono">
+                        <span className="font-sans font-semibold text-slate-700 truncate max-w-[240px] sm:max-w-[340px]">
+                          {doc.fileName}
+                        </span>
+                        <span>•</span>
+                        <span>{formatFileSize(doc.fileSize)}</span>
+                        <span>•</span>
+                        <span>
+                          {new Date(doc.uploadedAt).toLocaleDateString(undefined, {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric'
+                          })}
+                        </span>
+                      </div>
+
+                      {/* Student Clarification Note Display / Editor */}
+                      {isEditingNote ? (
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1 max-w-xl">
+                          <input
+                            type="text"
+                            maxLength={300}
+                            value={noteDrafts[sem] ?? ''}
+                            onChange={(e) =>
+                              setNoteDrafts((prev) => ({ ...prev, [sem]: e.target.value }))
+                            }
+                            placeholder="Add a brief note/clarification for Department Admin..."
+                            className="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-csda-500"
+                          />
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleSaveStudentNote(sem)}
+                              disabled={isSavingNote}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-csda-600 hover:bg-csda-700 text-white text-[11px] font-bold disabled:opacity-50"
+                            >
+                              {isSavingNote ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <Send className="w-3 h-3" />
+                              )}
+                              <span>Save Note</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNoteDrafts((prev) => ({
+                                  ...prev,
+                                  [sem]: doc.studentNote || ''
+                                }));
+                                setEditingNoteSem(null);
+                              }}
+                              disabled={isSavingNote}
+                              className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : doc.studentNote ? (
+                        <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-xs text-indigo-900 max-w-xl">
+                          <span className="truncate" title={doc.studentNote}>
+                            <span className="font-bold">Your Note to Admin:</span> {doc.studentNote}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNoteDrafts((prev) => ({
+                                ...prev,
+                                [sem]: doc.studentNote || ''
+                              }));
+                              setEditingNoteSem(sem);
+                            }}
+                            className="text-[11px] font-bold text-indigo-700 hover:text-indigo-900 whitespace-nowrap"
+                          >
+                            Edit
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNoteDrafts((prev) => ({ ...prev, [sem]: '' }));
+                            setEditingNoteSem(sem);
+                          }}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-csda-700 hover:text-csda-900 hover:underline"
+                        >
+                          <MessageSquare className="w-3 h-3" />
+                          <span>
+                            {doc.verificationStatus === 'reupload_needed'
+                              ? 'Reply / add clarification note for Admin'
+                              : 'Add note for Admin'}
+                          </span>
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <p className="text-xs text-slate-500">
-                      No file uploaded yet for Semester {sem}. Upload PDF or clear photo/scan.
+                      {isDragOver
+                        ? `Drop PDF or image here to upload Semester ${sem} marksheet.`
+                        : `Drag & drop a PDF/image here or click Upload Marksheet for Semester ${sem}.`}
                     </p>
                   )}
                 </div>

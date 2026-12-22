@@ -28,6 +28,7 @@ function mapMarksheetRow(row: any): MarksheetRecord {
     updatedAt: row.updated_at,
     verificationStatus,
     adminRemark: row.admin_remark || '',
+    studentNote: row.student_note || '',
     verifiedAt: row.verified_at || null
   };
 }
@@ -68,7 +69,11 @@ export const marksheetService = {
     return (data || []).map(mapMarksheetRow);
   },
 
-  async uploadMarksheet(semesterNumber: number, file: File): Promise<MarksheetRecord> {
+  async uploadMarksheet(
+    semesterNumber: number,
+    file: File,
+    studentNote = ''
+  ): Promise<MarksheetRecord> {
     if (file.size <= 0 || file.size > MAX_FILE_SIZE) {
       throw createServiceError('File size must be under 10 MB.', 400);
     }
@@ -79,6 +84,9 @@ export const marksheetService = {
     const formData = new FormData();
     formData.append('semesterNumber', String(semesterNumber));
     formData.append('file', file);
+    if (studentNote.trim()) {
+      formData.append('studentNote', studentNote.trim());
+    }
 
     const { data, error } = await supabase.functions.invoke('marksheet-drive', {
       body: formData
@@ -91,6 +99,27 @@ export const marksheetService = {
 
     if (!data?.success || !data?.marksheet) {
       throw createServiceError(data?.message || 'Failed to upload marksheet.', 400);
+    }
+
+    return mapMarksheetRow(data.marksheet);
+  },
+
+  async saveStudentNote(marksheetId: string, studentNote: string): Promise<MarksheetRecord> {
+    const { data, error } = await supabase.functions.invoke('marksheet-drive', {
+      body: {
+        action: 'student-note',
+        marksheetId,
+        studentNote
+      }
+    });
+
+    if (error) {
+      const msg = await extractFnErrorMessage(error, 'Failed to save student clarification note.');
+      throw createServiceError(msg, 400);
+    }
+
+    if (!data?.success || !data?.marksheet) {
+      throw createServiceError(data?.message || 'Failed to save student clarification note.', 400);
     }
 
     return mapMarksheetRow(data.marksheet);
@@ -164,7 +193,7 @@ export const marksheetService = {
     const { data, error } = await supabase
       .from('marksheets')
       .select(
-        'id, student_id, semester_number, file_name, file_path, mime_type, file_size, uploaded_at, updated_at, verification_status, admin_remark, verified_at, profiles:student_id (full_name, register_number, college_email)'
+        'id, student_id, semester_number, file_name, file_path, mime_type, file_size, uploaded_at, updated_at, verification_status, admin_remark, student_note, verified_at, profiles:student_id (full_name, register_number, college_email)'
       )
       .order('uploaded_at', { ascending: false });
 

@@ -43,7 +43,8 @@ import {
   UserCheck,
   Trash2,
   Trophy,
-  ArrowRight
+  ArrowRight,
+  MessageSquare
 } from 'lucide-react';
 
 type SortOption = 'gpa-desc' | 'gpa-asc' | 'alpha-asc' | 'roll-asc';
@@ -1643,6 +1644,15 @@ export const AdminDashboardPage: React.FC = () => {
                             <div className="text-[10px] text-slate-400 font-mono mt-0.5">
                               Uploaded {new Date(doc.uploadedAt).toLocaleDateString()}
                             </div>
+                            {doc.studentNote && (
+                              <div
+                                className="mt-1 inline-flex items-start gap-1 px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-[11px] text-indigo-800 max-w-[260px]"
+                                title={doc.studentNote}
+                              >
+                                <MessageSquare className="w-3 h-3 text-indigo-600 flex-shrink-0 mt-0.5" />
+                                <span className="truncate">Note: {doc.studentNote}</span>
+                              </div>
+                            )}
                           </td>
                           <td className="px-4 py-3 text-center font-mono text-slate-600">
                             {formatFileSize(doc.fileSize)}
@@ -1785,9 +1795,17 @@ export const AdminDashboardPage: React.FC = () => {
                         )}
                       </div>
                       {doc ? (
-                        <p className="text-xs text-slate-500 truncate font-mono">
-                          {doc.fileName} • {formatFileSize(doc.fileSize)}
-                        </p>
+                        <div>
+                          <p className="text-xs text-slate-500 truncate font-mono">
+                            {doc.fileName} • {formatFileSize(doc.fileSize)}
+                          </p>
+                          {doc.studentNote && (
+                            <p className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-[11px] text-indigo-800">
+                              <MessageSquare className="w-3 h-3 text-indigo-600 flex-shrink-0" />
+                              <span>Student Note: {doc.studentNote}</span>
+                            </p>
+                          )}
+                        </div>
                       ) : (
                         <p className="text-xs text-slate-400">Not uploaded</p>
                       )}
@@ -1973,23 +1991,34 @@ export const AdminDashboardPage: React.FC = () => {
         footerSlot={
           previewSourceDoc ? (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs">
-                <span className="font-bold text-slate-600">Verification Status:</span>
-                {previewSourceDoc.verificationStatus === 'verified' && (
-                  <span className="px-2.5 py-0.5 rounded-full font-bold bg-teal-50 text-teal-800 border border-teal-200">
-                    Verified
-                  </span>
-                )}
-                {previewSourceDoc.verificationStatus === 'pending' && (
-                  <span className="px-2.5 py-0.5 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                    Pending Review
-                  </span>
-                )}
-                {previewSourceDoc.verificationStatus === 'reupload_needed' && (
-                  <span className="px-2.5 py-0.5 rounded-full font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                    Re-upload Needed
-                    {previewSourceDoc.adminRemark ? `: ${previewSourceDoc.adminRemark}` : ''}
-                  </span>
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2 text-xs flex-wrap">
+                  <span className="font-bold text-slate-600">Verification Status:</span>
+                  {previewSourceDoc.verificationStatus === 'verified' && (
+                    <span className="px-2.5 py-0.5 rounded-full font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                      Verified
+                    </span>
+                  )}
+                  {previewSourceDoc.verificationStatus === 'pending' && (
+                    <span className="px-2.5 py-0.5 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                      Pending Review
+                    </span>
+                  )}
+                  {previewSourceDoc.verificationStatus === 'reupload_needed' && (
+                    <span className="px-2.5 py-0.5 rounded-full font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                      Re-upload Needed
+                      {previewSourceDoc.adminRemark ? `: ${previewSourceDoc.adminRemark}` : ''}
+                    </span>
+                  )}
+                </div>
+                {previewSourceDoc.studentNote && (
+                  <div className="inline-flex items-start gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-xs text-indigo-900">
+                    <MessageSquare className="w-3.5 h-3.5 text-indigo-600 flex-shrink-0 mt-0.5" />
+                    <span>
+                      <span className="font-bold">Student Note:</span>{' '}
+                      {previewSourceDoc.studentNote}
+                    </span>
+                  </div>
                 )}
               </div>
 

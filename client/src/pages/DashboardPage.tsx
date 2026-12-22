@@ -15,6 +15,7 @@ import { calculateTotalCurriculumCredits } from '../data/curriculum';
 import { calculateOverallSummary, calculateSemesterResults } from '../utils/calculation';
 import { getYearFromRollNumber } from '../utils/yearCategory';
 import { formatAcademicSummaryForCopy } from '../utils/classification';
+import { downloadAchievementCardPng } from '../utils/achievementCardPng';
 import { DashboardCard } from '../components/DashboardCard';
 import { SemesterCard } from '../components/SemesterCard';
 import { PerformanceChart } from '../components/PerformanceChart';
@@ -38,6 +39,7 @@ import {
   AlertTriangle,
   Copy,
   Check,
+  ImageDown,
   Loader2,
   AlertCircle
 } from 'lucide-react';
@@ -52,6 +54,7 @@ export const DashboardPage: React.FC = () => {
   const [batchStats, setBatchStats] = useState<StudentBatchStats | null>(null);
   const [marksheets, setMarksheets] = useState<MarksheetRecord[]>([]);
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [exportingCard, setExportingCard] = useState(false);
 
   useEffect(() => {
     const fetchAcademicData = async () => {
@@ -288,6 +291,43 @@ export const DashboardPage: React.FC = () => {
             )}
           </button>
         )}
+
+        {summary && user && (
+          <button
+            type="button"
+            disabled={exportingCard}
+            onClick={async () => {
+              try {
+                setExportingCard(true);
+                const verifiedCount = marksheets.filter(
+                  (m) => m.verificationStatus === 'verified'
+                ).length;
+                const verificationUrl = `${window.location.origin}/verify/${encodeURIComponent(
+                  (user.rollNumber || '').toLowerCase()
+                )}`;
+                await downloadAchievementCardPng({
+                  fullName: user.fullName,
+                  rollNumber: user.rollNumber,
+                  yearCategory: getYearFromRollNumber(user.rollNumber),
+                  summary,
+                  semesters: semesterResults,
+                  verifiedMarksheetsCount: verifiedCount,
+                  verificationUrl
+                });
+              } finally {
+                setExportingCard(false);
+              }
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-indigo-400 hover:text-indigo-700 text-xs font-semibold shadow-sm transition-all whitespace-nowrap disabled:opacity-60"
+          >
+            {exportingCard ? (
+              <Loader2 className="w-4 h-4 text-indigo-600 animate-spin" />
+            ) : (
+              <ImageDown className="w-4 h-4 text-indigo-600" />
+            )}
+            <span>{exportingCard ? 'Generating Card...' : 'Save Card (PNG)'}</span>
+          </button>
+        )}
       </div>
 
       {/* Smart Marksheet & Verification Reminders */}
@@ -367,7 +407,11 @@ export const DashboardPage: React.FC = () => {
 
       {/* Performance & Category Breakdown Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <PerformanceChart semesters={semesterResults} />
+        <PerformanceChart
+          semesters={semesterResults}
+          batchAverageCgpa={batchStats?.batchAverageCgpa}
+          batchYear={batchStats?.batchYear}
+        />
         <CategoryBreakdownChart semesters={semesterResults} />
       </div>
 

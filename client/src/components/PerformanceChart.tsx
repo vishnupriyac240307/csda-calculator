@@ -4,9 +4,15 @@ import { TrendingUp, AlertCircle } from 'lucide-react';
 
 interface PerformanceChartProps {
   semesters: SemesterCalculationResult[];
+  batchAverageCgpa?: number | null;
+  batchYear?: string;
 }
 
-export const PerformanceChart: React.FC<PerformanceChartProps> = ({ semesters }) => {
+export const PerformanceChart: React.FC<PerformanceChartProps> = ({
+  semesters,
+  batchAverageCgpa,
+  batchYear,
+}) => {
   const hasAnyData = semesters.some((s) => s.completedCredits > 0 || s.sgpa !== null);
 
   if (!hasAnyData) {
@@ -49,12 +55,33 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ semesters })
             <span className="w-3 h-3 rounded bg-slate-200 inline-block"></span>
             <span className="text-slate-400">Not Started</span>
           </div>
+          {typeof batchAverageCgpa === 'number' && batchAverageCgpa > 0 && (
+            <div className="flex items-center gap-1.5">
+              <span className="w-4 border-t-2 border-dashed border-emerald-600 inline-block"></span>
+              <span className="text-emerald-700 font-medium">
+                {batchYear ? `${batchYear} ` : ''}Batch Avg ({batchAverageCgpa.toFixed(2)})
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
       <div className="pt-8 pb-4">
         {/* Chart Bars */}
-        <div className="grid grid-cols-6 gap-3 sm:gap-6 items-end h-56 border-b border-slate-200 px-2 sm:px-4">
+        <div className="relative grid grid-cols-6 gap-3 sm:gap-6 items-end h-56 border-b border-slate-200 px-2 sm:px-4">
+          {typeof batchAverageCgpa === 'number' && batchAverageCgpa > 0 && (
+            <div
+              className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed border-emerald-500/80"
+              style={{
+                bottom: `${Math.min(96, Math.max(4, (batchAverageCgpa / 10) * 100))}%`,
+              }}
+              title={`${batchYear ? `${batchYear} ` : ''}Batch Average CGPA: ${batchAverageCgpa.toFixed(2)}`}
+            >
+              <span className="absolute right-1 -top-5 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold shadow-xs whitespace-nowrap">
+                Batch Avg: {batchAverageCgpa.toFixed(2)}
+              </span>
+            </div>
+          )}
           {semesters.map((sem) => {
             const sgpaValue = sem.sgpa ?? 0;
             const heightPercent = Math.min(100, (sgpaValue / maxScale) * 100);
