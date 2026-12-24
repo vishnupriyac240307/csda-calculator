@@ -10,11 +10,11 @@ import {
 } from '../utils/classification';
 import { getYearFromRollNumber } from '../utils/yearCategory';
 import { downloadAchievementCardPng } from '../utils/achievementCardPng';
+import { downloadStudentTranscriptCsv } from '../utils/transcriptExport';
 import { MarksheetRecord, OverallAcademicSummary, SemesterCalculationResult } from '../types';
 import {
   Printer,
   RotateCcw,
-  GraduationCap,
   AlertTriangle,
   Loader2,
   CheckCircle2,
@@ -24,6 +24,8 @@ import {
   QrCode,
   Share2,
   ImageDown,
+  FileSpreadsheet,
+  PenLine,
   X
 } from 'lucide-react';
 
@@ -37,6 +39,7 @@ export const ResultsPage: React.FC = () => {
   const [generatedAt] = useState<string>(() => new Date().toLocaleString());
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [exportingCard, setExportingCard] = useState(false);
+  const [showSignatureBlock, setShowSignatureBlock] = useState(true);
   const [showQrModal, setShowQrModal] = useState(false);
   const [copiedVerifyUrl, setCopiedVerifyUrl] = useState(false);
   const [showResetAllModal, setShowResetAllModal] = useState(false);
@@ -229,6 +232,38 @@ export const ResultsPage: React.FC = () => {
             </button>
           )}
 
+          {summary && (
+            <button
+              type="button"
+              onClick={() =>
+                downloadStudentTranscriptCsv({
+                  user,
+                  yearCategory: getYearFromRollNumber(user?.rollNumber),
+                  summary,
+                  semesters: semesterResults
+                })
+              }
+              className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 hover:border-teal-400 hover:text-teal-700 text-slate-700 text-xs font-semibold shadow-2xs transition-colors"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-teal-600" />
+              <span>Marks CSV</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowSignatureBlock((v) => !v)}
+            className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-semibold shadow-2xs transition-colors ${
+              showSignatureBlock
+                ? 'bg-csda-50 border-csda-300 text-csda-800'
+                : 'bg-white border-slate-300 text-slate-600 hover:border-slate-400'
+            }`}
+            title="Toggle formal signature lines on printed transcript"
+          >
+            <PenLine className="w-4 h-4" />
+            <span>{showSignatureBlock ? 'Signatures: On' : 'Signatures: Off'}</span>
+          </button>
+
           <button
             onClick={handlePrint}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-csda-600 hover:bg-csda-700 text-white text-xs font-semibold shadow-sm transition-colors"
@@ -256,11 +291,18 @@ export const ResultsPage: React.FC = () => {
 
       {/* Official Academic Transcript Document Card (Formatted for Screen & Multi-Page A4 Print) */}
       <div className="print-container bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-10 space-y-7 print:p-0 print:border-none print:shadow-none print:space-y-5">
-        {/* Document Official Header */}
+        {/* Document Official Header with KPRCAS Institutional Logo */}
         <div className="border-b-2 border-slate-900 pb-5 text-center sm:text-left flex flex-col sm:flex-row justify-between items-center gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center flex-shrink-0 shadow-sm border border-slate-800">
-              <GraduationCap className="w-7 h-7 sm:w-8 sm:h-8 text-white" />
+          <div className="flex flex-col sm:flex-row items-center gap-4">
+            <div
+              className="inline-flex items-center justify-center rounded-xl px-3 py-1.5 border border-slate-200 shadow-2xs print:border-none print:p-0 print:shadow-none flex-shrink-0"
+              style={{ backgroundColor: '#ffffff' }}
+            >
+              <img
+                src="/kprcas-logo.png"
+                alt="KPR College of Arts Science and Research"
+                className="h-12 sm:h-14 w-auto object-contain"
+              />
             </div>
             <div>
               <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight uppercase">
@@ -565,6 +607,32 @@ export const ResultsPage: React.FC = () => {
             </button>
           )}
         </div>
+
+        {/* Formal College Signature Block for Physical / PDF Submission */}
+        {showSignatureBlock && (
+          <div className="pt-6 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-6 text-center break-inside-avoid print:grid-cols-3 print:pt-5 print:gap-4">
+            <div className="pt-8">
+              <div className="border-t border-slate-400 mx-4 pt-2">
+                <p className="text-xs font-bold text-slate-900">Student Signature</p>
+                <p className="text-[10px] text-slate-500 font-mono truncate">
+                  {user?.fullName} {user?.rollNumber ? `(${user.rollNumber})` : ''}
+                </p>
+              </div>
+            </div>
+            <div className="pt-8">
+              <div className="border-t border-slate-400 mx-4 pt-2">
+                <p className="text-xs font-bold text-slate-900">Class Advisor</p>
+                <p className="text-[10px] text-slate-500">Department of CSDA</p>
+              </div>
+            </div>
+            <div className="pt-8">
+              <div className="border-t border-slate-400 mx-4 pt-2">
+                <p className="text-xs font-bold text-slate-900">Head of the Department</p>
+                <p className="text-[10px] text-slate-500">B.Sc. CSDA • KPRCAS</p>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Scannable Verification QR Code Modal */}

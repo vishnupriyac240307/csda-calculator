@@ -16,6 +16,7 @@ import {
 } from '../types';
 import { MarksheetPreviewModal } from '../components/MarksheetPreviewModal';
 import { AdminStudentMarksModal } from '../components/AdminStudentMarksModal';
+import { AdminBatchAnalyticsChart } from '../components/AdminBatchAnalyticsChart';
 import {
   Users,
   Award,
@@ -973,6 +974,16 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
             </div>
           )}
+
+          {/* Batch CGPA Distribution & Semester Class Average Analytics */}
+          <AdminBatchAnalyticsChart
+            students={
+              yearFilter === 'all'
+                ? students
+                : students.filter((s) => s.yearCategory === yearFilter)
+            }
+            scopeLabel={yearFilter === 'all' ? 'Department' : yearFilter}
+          />
 
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 no-print">
             {/* Year Category Filter Bar */}
