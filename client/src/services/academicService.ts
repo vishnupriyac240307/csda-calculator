@@ -12,6 +12,7 @@ import {
   buildMergedCurriculum,
   createServiceError,
   getSubjectMapping,
+  normalizeLockedSemesters,
   requireCurrentUserId,
   SubjectMappingCache
 } from './supabaseHelpers';
@@ -22,6 +23,7 @@ export interface AcademicResponse {
     overallSummary: OverallAcademicSummary;
     semesterResults: SemesterCalculationResult[];
     savedRecords: any[];
+    lockedSemesters: number[];
   };
 }
 
@@ -31,6 +33,7 @@ export interface SemesterResponse {
     semester: number;
     record: any;
     calculation: SemesterCalculationResult;
+    lockedSemesters: number[];
   };
 }
 
@@ -87,18 +90,25 @@ function buildSemesterMarkEntries(
 export const academicService = {
   async getAllAcademicRecords(): Promise<AcademicResponse> {
     const userId = await requireCurrentUserId();
-    const [mapping, curriculum, marksRes] = await Promise.all([
+    const [mapping, curriculum, marksRes, profileRes] = await Promise.all([
       getSubjectMapping(),
       buildMergedCurriculum(),
       supabase
         .from('marks')
         .select('subject_id, marks_obtained')
-        .eq('student_id', userId)
+        .eq('student_id', userId),
+      supabase
+        .from('profiles')
+        .select('locked_semesters')
+        .eq('id', userId)
+        .maybeSingle()
     ]);
 
     if (marksRes.error) {
       throw createServiceError(marksRes.error.message || 'Failed to load academic marks.', 500);
     }
+
+    const lockedSemesters = normalizeLockedSemesters(profileRes.data?.locked_semesters);
 
     const dbMarksByDbId = new Map<string, number | null>();
     for (const row of marksRes.data || []) {
@@ -128,14 +138,24 @@ export const academicService = {
       data: {
         overallSummary,
         semesterResults,
-        savedRecords
+        savedRecords,
+        lockedSemesters
       }
     };
   },
 
   async getSemesterRecord(semester: number): Promise<SemesterResponse> {
     const userId = await requireCurrentUserId();
-    const [mapping, curriculum] = await Promise.all([getSubjectMapping(), buildMergedCurriculum()]);
+    const [mapping, curriculum, profileRes] = await Promise.all([
+      getSubjectMapping(),
+      buildMergedCurriculum(),
+      supabase
+        .from('profiles')
+        .select('locked_semesters')
+        .eq('id', userId)
+        .maybeSingle()
+    ]);
+    const lockedSemesters = normalizeLockedSemesters(profileRes.data?.locked_semesters);
 
     const semDbIds = mapping.semesterToDbIds.get(semester) || [];
     const dbMarksByDbId = new Map<string, number | null>();
@@ -169,14 +189,31 @@ export const academicService = {
       data: {
         semester,
         record: { semester, marks: entries },
-        calculation
+        calculation,
+        lockedSemesters
       }
     };
   },
 
   async saveSemesterMarks(semester: number, marks: SubjectMarkEntry[]): Promise<SemesterResponse> {
     const userId = await requireCurrentUserId();
-    const [mapping, curriculum] = await Promise.all([getSubjectMapping(), buildMergedCurriculum()]);
+    const [mapping, curriculum, profileRes] = await Promise.all([
+      getSubjectMapping(),
+      buildMergedCurriculum(),
+      supabase
+        .from('profiles')
+        .select('locked_semesters')
+        .eq('id', userId)
+        .maybeSingle()
+    ]);
+
+    const lockedSemesters = normalizeLockedSemesters(profileRes.data?.locked_semesters);
+    if (lockedSemesters.includes(semester)) {
+      throw createServiceError(
+        `Semester ${semester} marks are verified and locked by the Department Admin and cannot be modified.`,
+        403
+      );
+    }
 
     const subjectDefs = getSemesterSubjects(semester, curriculum);
     const subjectById = new Map(subjectDefs.map((s) => [s.id, s]));
@@ -226,7 +263,8 @@ export const academicService = {
       data: {
         semester,
         record: { semester, marks },
-        calculation
+        calculation,
+        lockedSemesters
       }
     };
   },
@@ -235,7 +273,23 @@ export const academicService = {
     semester: number
   ): Promise<{ success: boolean; message: string; calculation: SemesterCalculationResult }> {
     const userId = await requireCurrentUserId();
-    const [mapping, curriculum] = await Promise.all([getSubjectMapping(), buildMergedCurriculum()]);
+    const [mapping, curriculum, profileRes] = await Promise.all([
+      getSubjectMapping(),
+      buildMergedCurriculum(),
+      supabase
+        .from('profiles')
+        .select('locked_semesters')
+        .eq('id', userId)
+        .maybeSingle()
+    ]);
+
+    const lockedSemesters = normalizeLockedSemesters(profileRes.data?.locked_semesters);
+    if (lockedSemesters.includes(semester)) {
+      throw createServiceError(
+        `Semester ${semester} marks are verified and locked by the Department Admin and cannot be reset.`,
+        403
+      );
+    }
 
     const semDbIds = mapping.semesterToDbIds.get(semester) || [];
     if (semDbIds.length > 0) {
@@ -268,11 +322,35 @@ export const academicService = {
 
   async resetAllAcademicMarks(): Promise<{ success: boolean; message: string }> {
     const userId = await requireCurrentUserId();
+    const [mapping, profileRes] = await Promise.all([
+      getSubjectMapping(),
+      supabase
+        .from('profiles')
+        .select('locked_semesters')
+        .eq('id', userId)
+        .maybeSingle()
+    ]);
+
+    const lockedSemesters = normalizeLockedSemesters(profileRes.data?.locked_semesters);
+    const unlockedSubjectIds: string[] = [];
+    for (let sem = 1; sem <= 6; sem++) {
+      if (!lockedSemesters.includes(sem)) {
+        unlockedSubjectIds.push(...(mapping.semesterToDbIds.get(sem) || []));
+      }
+    }
+
+    if (unlockedSubjectIds.length === 0) {
+      throw createServiceError(
+        'All completed semesters are currently verified and locked by the Department Admin.',
+        403
+      );
+    }
 
     const { error } = await supabase
       .from('marks')
       .update({ marks_obtained: null })
-      .eq('student_id', userId);
+      .eq('student_id', userId)
+      .in('subject_id', unlockedSubjectIds);
 
     if (error) {
       throw createServiceError(error.message || 'Failed to reset academic marks.', 400);
@@ -286,7 +364,10 @@ export const academicService = {
 
     return {
       success: true,
-      message: 'All academic marks have been cleared successfully.'
+      message:
+        lockedSemesters.length > 0
+          ? `Unlocked semester marks cleared (verified locked semesters ${lockedSemesters.join(', ')} were preserved).`
+          : 'All academic marks have been cleared successfully.'
     };
   },
 

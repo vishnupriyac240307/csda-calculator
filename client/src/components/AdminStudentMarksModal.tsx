@@ -9,13 +9,18 @@ import {
   MinusCircle,
   Award,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Lock,
+  Unlock,
+  Loader2
 } from 'lucide-react';
 
 interface AdminStudentMarksModalProps {
   student: StudentAdminData | null;
   studentsList?: StudentAdminData[];
   onSelectStudent?: (student: StudentAdminData) => void;
+  onToggleSemesterLock?: (studentId: string, semester: number, shouldLock: boolean) => Promise<void>;
+  lockingSemesterKey?: string | null;
   onClose: () => void;
 }
 
@@ -23,6 +28,8 @@ export const AdminStudentMarksModal: React.FC<AdminStudentMarksModalProps> = ({
   student,
   studentsList = [],
   onSelectStudent,
+  onToggleSemesterLock,
+  lockingSemesterKey,
   onClose,
 }) => {
   const [selectedSem, setSelectedSem] = useState<number>(1);
@@ -162,6 +169,7 @@ export const AdminStudentMarksModal: React.FC<AdminStudentMarksModalProps> = ({
           {[1, 2, 3, 4, 5, 6].map((sem) => {
             const semCalc = student.semesterDetails.find((s) => s.semester === sem);
             const active = selectedSem === sem;
+            const isLocked = Boolean(student.lockedSemesters?.includes(sem));
             return (
               <button
                 key={sem}
@@ -170,9 +178,16 @@ export const AdminStudentMarksModal: React.FC<AdminStudentMarksModalProps> = ({
                 className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap border ${
                   active
                     ? 'bg-csda-600 text-white border-csda-600 shadow-sm'
+                    : isLocked
+                    ? 'bg-teal-50 text-teal-800 border-teal-200 hover:bg-teal-100'
                     : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
+                {isLocked && (
+                  <Lock
+                    className={`w-3 h-3 ${active ? 'text-white' : 'text-teal-600'}`}
+                  />
+                )}
                 <span>Sem {sem}</span>
                 {semCalc?.sgpa !== null && semCalc?.sgpa !== undefined && (
                   <span
@@ -217,7 +232,46 @@ export const AdminStudentMarksModal: React.FC<AdminStudentMarksModalProps> = ({
                   )}
                 </div>
 
-                <div className="flex items-center gap-4 text-xs font-mono">
+                <div className="flex items-center gap-3 flex-wrap">
+                  {onToggleSemesterLock && (
+                    (() => {
+                      const isSemLocked = Boolean(student.lockedSemesters?.includes(currentSem.semester));
+                      const isToggling = lockingSemesterKey === `${student.id}:${currentSem.semester}`;
+                      return (
+                        <button
+                          type="button"
+                          disabled={isToggling}
+                          onClick={() =>
+                            onToggleSemesterLock(student.id, currentSem.semester, !isSemLocked)
+                          }
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors disabled:opacity-50 ${
+                            isSemLocked
+                              ? 'bg-teal-50 hover:bg-teal-100 text-teal-800 border-teal-300'
+                              : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
+                          }`}
+                          title={
+                            isSemLocked
+                              ? 'Unlock semester so student can edit marks'
+                              : 'Lock verified semester marks so student cannot edit'
+                          }
+                        >
+                          {isToggling ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : isSemLocked ? (
+                            <Unlock className="w-3.5 h-3.5 text-teal-700" />
+                          ) : (
+                            <Lock className="w-3.5 h-3.5 text-slate-600" />
+                          )}
+                          <span>
+                            {isSemLocked
+                              ? `Locked • Unlock Sem ${currentSem.semester}`
+                              : `Lock Sem ${currentSem.semester} Marks`}
+                          </span>
+                        </button>
+                      );
+                    })()
+                  )}
+                  <div className="flex items-center gap-4 text-xs font-mono">
                   <span className="text-slate-600">
                     Marks:{' '}
                     <strong className="text-slate-900">
@@ -236,6 +290,7 @@ export const AdminStudentMarksModal: React.FC<AdminStudentMarksModalProps> = ({
                       {currentSem.displayPercentage}
                     </strong>
                   </span>
+                </div>
                 </div>
               </div>
 

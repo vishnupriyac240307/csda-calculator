@@ -45,7 +45,9 @@ import {
   Trash2,
   Trophy,
   ArrowRight,
-  MessageSquare
+  MessageSquare,
+  Lock,
+  Unlock
 } from 'lucide-react';
 
 type SortOption = 'gpa-desc' | 'gpa-asc' | 'alpha-asc' | 'roll-asc';
@@ -95,6 +97,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [reuploadModalDoc, setReuploadModalDoc] = useState<AdminStudentMarksheet | null>(null);
   const [reuploadRemark, setReuploadRemark] = useState('');
   const [busyStudentActionId, setBusyStudentActionId] = useState<string | null>(null);
+  const [lockingSemesterKey, setLockingSemesterKey] = useState<string | null>(null);
   const [deleteConfirmStudent, setDeleteConfirmStudent] = useState<StudentAdminData | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{
     type: 'success' | 'error';
@@ -400,6 +403,43 @@ export const AdminDashboardPage: React.FC = () => {
       });
     } finally {
       setBusyStudentActionId(null);
+    }
+  };
+
+  const handleToggleSemesterLock = async (
+    studentId: string,
+    semester: number,
+    shouldLock: boolean
+  ) => {
+    const key = `${studentId}:${semester}`;
+    try {
+      setLockingSemesterKey(key);
+      setActionFeedback(null);
+      const nextLocked = await adminService.toggleSemesterLock(studentId, semester, shouldLock);
+
+      setStudents((prev) =>
+        prev.map((s) => (s.id === studentId ? { ...s, lockedSemesters: nextLocked } : s))
+      );
+      setSelectedStudentForMarks((prev) =>
+        prev && prev.id === studentId ? { ...prev, lockedSemesters: nextLocked } : prev
+      );
+      setSelectedStudentForDocs((prev) =>
+        prev && prev.id === studentId ? { ...prev, lockedSemesters: nextLocked } : prev
+      );
+
+      setActionFeedback({
+        type: 'success',
+        text: shouldLock
+          ? `Semester ${semester} marks verified and locked.`
+          : `Semester ${semester} marks unlocked for student editing.`
+      });
+    } catch (err: any) {
+      setActionFeedback({
+        type: 'error',
+        text: err.message || 'Failed to update semester lock status.'
+      });
+    } finally {
+      setLockingSemesterKey(null);
     }
   };
 
@@ -1823,7 +1863,7 @@ export const AdminDashboardPage: React.FC = () => {
                     </div>
 
                     {doc ? (
-                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap justify-end">
                         <button
                           type="button"
                           onClick={() => handleOpenDocument(doc)}
@@ -1860,6 +1900,44 @@ export const AdminDashboardPage: React.FC = () => {
                           <AlertTriangle className="w-3.5 h-3.5" />
                           <span>Flag</span>
                         </button>
+                        {(() => {
+                          const isSemLocked = Boolean(
+                            selectedStudentForDocs.lockedSemesters?.includes(sem)
+                          );
+                          const isLocking = lockingSemesterKey === `${selectedStudentForDocs.id}:${sem}`;
+                          return (
+                            <button
+                              type="button"
+                              disabled={isLocking}
+                              onClick={() =>
+                                handleToggleSemesterLock(
+                                  selectedStudentForDocs.id,
+                                  sem,
+                                  !isSemLocked
+                                )
+                              }
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors disabled:opacity-50 ${
+                                isSemLocked
+                                  ? 'bg-teal-50 hover:bg-teal-100 text-teal-800 border-teal-300'
+                                  : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                              }`}
+                              title={
+                                isSemLocked
+                                  ? 'Unlock Semester Marks'
+                                  : 'Lock Verified Semester Marks'
+                              }
+                            >
+                              {isLocking ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : isSemLocked ? (
+                                <Unlock className="w-3.5 h-3.5 text-teal-700" />
+                              ) : (
+                                <Lock className="w-3.5 h-3.5 text-slate-600" />
+                              )}
+                              <span>{isSemLocked ? 'Unlock' : 'Lock'}</span>
+                            </button>
+                          );
+                        })()}
                       </div>
                     ) : (
                       <span className="text-xs font-semibold text-slate-400 px-2.5 py-1 rounded-full bg-slate-100">
@@ -1879,6 +1957,8 @@ export const AdminDashboardPage: React.FC = () => {
         student={selectedStudentForMarks}
         studentsList={processedStudents}
         onSelectStudent={setSelectedStudentForMarks}
+        onToggleSemesterLock={handleToggleSemesterLock}
+        lockingSemesterKey={lockingSemesterKey}
         onClose={() => setSelectedStudentForMarks(null)}
       />
 

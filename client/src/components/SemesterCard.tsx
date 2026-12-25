@@ -1,13 +1,14 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { SemesterCalculationResult } from '../types';
-import { CheckCircle2, Clock, AlertCircle, ChevronRight, Calculator } from 'lucide-react';
+import { CheckCircle2, Clock, AlertCircle, ChevronRight, Calculator, Lock } from 'lucide-react';
 
 interface SemesterCardProps {
   result: SemesterCalculationResult;
+  isLocked?: boolean;
 }
 
-export const SemesterCard: React.FC<SemesterCardProps> = ({ result }) => {
+export const SemesterCard: React.FC<SemesterCardProps> = ({ result, isLocked = false }) => {
   const { semester, status, sgpa, displaySgpa, completedCredits, totalEligibleCredits, isCompleted } = result;
 
   const statusConfig = {
@@ -37,10 +38,21 @@ export const SemesterCard: React.FC<SemesterCardProps> = ({ result }) => {
           <span className="text-xs font-bold uppercase tracking-wider text-csda-700 bg-csda-50 px-2.5 py-1 rounded-md">
             Semester {semester}
           </span>
-          <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full border ${currentStatus.badge}`}>
-            {currentStatus.icon}
-            <span>{status}</span>
-          </span>
+          <div className="flex items-center gap-1.5 flex-wrap justify-end">
+            {isLocked && (
+              <span
+                className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border bg-teal-50 text-teal-800 border-teal-200"
+                title="Verified and locked by Department Admin"
+              >
+                <Lock className="w-2.5 h-2.5" />
+                <span>Locked</span>
+              </span>
+            )}
+            <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full border ${currentStatus.badge}`}>
+              {currentStatus.icon}
+              <span>{status}</span>
+            </span>
+          </div>
         </div>
 
         <div className="my-4">
@@ -90,7 +102,7 @@ export const SemesterCard: React.FC<SemesterCardProps> = ({ result }) => {
           }`}
         >
           <Calculator className="w-3.5 h-3.5" />
-          <span>{isCompleted ? 'View / Edit Marks' : 'Enter Marks'}</span>
+          <span>{isLocked ? 'View Locked Marks' : isCompleted ? 'View / Edit Marks' : 'Enter Marks'}</span>
           <ChevronRight className="w-3.5 h-3.5" />
         </Link>
       </div>

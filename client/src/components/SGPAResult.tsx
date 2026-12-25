@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { SemesterCalculationResult } from '../types';
-import { Calculator, CheckCircle2, Clock, RotateCcw, AlertTriangle, Save, Loader2 } from 'lucide-react';
+import { Calculator, CheckCircle2, Clock, RotateCcw, AlertTriangle, Save, Loader2, Lock } from 'lucide-react';
 
 interface SGPAResultProps {
   calculation: SemesterCalculationResult;
@@ -8,6 +8,7 @@ interface SGPAResultProps {
   errorMessage?: string;
   onReset: () => void;
   onManualSave?: () => void;
+  isLocked?: boolean;
 }
 
 export const SGPAResult: React.FC<SGPAResultProps> = ({
@@ -15,7 +16,8 @@ export const SGPAResult: React.FC<SGPAResultProps> = ({
   saveStatus,
   errorMessage,
   onReset,
-  onManualSave
+  onManualSave,
+  isLocked = false
 }) => {
   const [showConfirmReset, setShowConfirmReset] = useState(false);
   const {
@@ -69,6 +71,12 @@ export const SGPAResult: React.FC<SGPAResultProps> = ({
                   <span>Not Started</span>
                 )}
               </span>
+              {isLocked && (
+                <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-300">
+                  <Lock className="w-3 h-3 text-teal-600" />
+                  <span>Verified &amp; Locked</span>
+                </span>
+              )}
             </div>
 
             {/* Big SGPA Number + Green Percentage Pill side-by-side matching Image 1 */}
@@ -143,27 +151,36 @@ export const SGPAResult: React.FC<SGPAResultProps> = ({
         </div>
 
         <div className="flex items-center gap-2 self-end sm:self-auto">
-          {onManualSave && (
-            <button
-              type="button"
-              onClick={onManualSave}
-              disabled={saveStatus === 'saving'}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-csda-600 hover:bg-csda-700 text-white rounded-lg text-xs font-bold transition-colors disabled:opacity-50"
-            >
-              <Save className="w-3.5 h-3.5" />
-              <span>Save</span>
-            </button>
-          )}
+          {isLocked ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-50 border border-teal-200 text-teal-800 text-xs font-bold">
+              <Lock className="w-3.5 h-3.5" />
+              <span>Locked by Department</span>
+            </span>
+          ) : (
+            <>
+              {onManualSave && (
+                <button
+                  type="button"
+                  onClick={onManualSave}
+                  disabled={saveStatus === 'saving'}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-csda-600 hover:bg-csda-700 text-white rounded-lg text-xs font-bold transition-colors disabled:opacity-50"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>Save</span>
+                </button>
+              )}
 
-          <button
-            type="button"
-            onClick={() => setShowConfirmReset(true)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg text-xs font-medium transition-colors"
-            title="Reset Semester Marks"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => setShowConfirmReset(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg text-xs font-medium transition-colors"
+                title="Reset Semester Marks"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 

@@ -214,10 +214,22 @@ export const VerifyTranscriptPage: React.FC = () => {
       <div className="print-container bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="bg-gradient-to-r from-csda-950 via-csda-900 to-navy-950 p-6 sm:p-8 text-white">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-csda-200 text-xs font-semibold border border-white/10">
-                <GraduationCap className="w-4 h-4 text-sky-300" />
-                <span>{record.student.degree}</span>
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-3 flex-wrap">
+                <div
+                  className="inline-flex items-center justify-center rounded-xl px-2.5 py-1 border border-white/20 shadow-2xs"
+                  style={{ backgroundColor: '#ffffff' }}
+                >
+                  <img
+                    src="/kprcas-logo.png"
+                    alt="KPR College of Arts Science and Research"
+                    className="h-9 sm:h-10 w-auto object-contain"
+                  />
+                </div>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-csda-200 text-xs font-semibold border border-white/10">
+                  <GraduationCap className="w-4 h-4 text-sky-300" />
+                  <span>{record.student.degree}</span>
+                </div>
               </div>
               <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
                 {record.student.fullName}

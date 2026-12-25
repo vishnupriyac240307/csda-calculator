@@ -231,7 +231,7 @@ export async function downloadAchievementCardPng(
     ctx.fillText(sem?.displayPercentage || '--', bx + 18, by + 102);
   }
 
-  // QR Box Bottom-Right
+  // QR Box Bottom-Right & Institutional KPRCAS Logo Plate
   if (verificationUrl) {
     try {
       const qrDataUrl = await QRCode.toDataURL(verificationUrl, {
@@ -263,6 +263,38 @@ export async function downloadAchievementCardPng(
     } catch {
       // skip QR if offline generation fails
     }
+  }
+
+  // KPRCAS Official Logo Plate aligned cleanly beneath QR box
+  try {
+    const logoImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Logo load failed'));
+      el.src = '/kprcas-logo.png';
+    });
+    const lx = 954;
+    const ly = 484;
+    const lw = 182;
+    const lh = 90;
+    ctx.fillStyle = '#ffffff';
+    drawRoundedRect(ctx, lx, ly, lw, lh, 16);
+    ctx.fill();
+
+    const maxW = lw - 20;
+    const maxH = lh - 18;
+    const scale = Math.min(maxW / Math.max(1, logoImg.width), maxH / Math.max(1, logoImg.height));
+    const drawW = logoImg.width * scale;
+    const drawH = logoImg.height * scale;
+    ctx.drawImage(
+      logoImg,
+      lx + (lw - drawW) / 2,
+      ly + (lh - drawH) / 2,
+      drawW,
+      drawH
+    );
+  } catch {
+    // skip logo if image unavailable
   }
 
   // Footer Credit

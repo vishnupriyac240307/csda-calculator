@@ -53,6 +53,7 @@ export const DashboardPage: React.FC = () => {
   const [semesterResults, setSemesterResults] = useState<SemesterCalculationResult[]>([]);
   const [batchStats, setBatchStats] = useState<StudentBatchStats | null>(null);
   const [marksheets, setMarksheets] = useState<MarksheetRecord[]>([]);
+  const [lockedSemesters, setLockedSemesters] = useState<number[]>([]);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [exportingCard, setExportingCard] = useState(false);
 
@@ -70,6 +71,7 @@ export const DashboardPage: React.FC = () => {
         if (res.success && res.data) {
           setSummary(res.data.overallSummary);
           setSemesterResults(res.data.semesterResults);
+          setLockedSemesters(res.data.lockedSemesters || []);
         }
         setBatchStats(bStats);
         setMarksheets(docs);
@@ -436,7 +438,11 @@ export const DashboardPage: React.FC = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {semesterResults.map((sem) => (
-            <SemesterCard key={sem.semester} result={sem} />
+            <SemesterCard
+              key={sem.semester}
+              result={sem}
+              isLocked={lockedSemesters.includes(sem.semester)}
+            />
           ))}
         </div>
       </div>

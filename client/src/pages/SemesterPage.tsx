@@ -17,7 +17,8 @@ import {
   ShieldCheck,
   Loader2,
   Sparkles,
-  CheckCircle2
+  CheckCircle2,
+  Lock
 } from 'lucide-react';
 
 export const SemesterPage: React.FC = () => {
@@ -30,6 +31,7 @@ export const SemesterPage: React.FC = () => {
   const [userMarks, setUserMarks] = useState<SubjectMarkEntry[]>([]);
   const [calculation, setCalculation] = useState<SemesterCalculationResult | null>(null);
   const [completedSemesters, setCompletedSemesters] = useState<Record<number, boolean>>({});
+  const [lockedSemesters, setLockedSemesters] = useState<number[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -48,6 +50,7 @@ export const SemesterPage: React.FC = () => {
           map[sr.semester] = sr.isCompleted;
         }
         setCompletedSemesters(map);
+        setLockedSemesters(allRes.data.lockedSemesters || []);
       }
     } catch {
       // ignore
@@ -78,6 +81,9 @@ export const SemesterPage: React.FC = () => {
       let marks: SubjectMarkEntry[] = [];
       if (semRes.success && semRes.data && semRes.data.record) {
         marks = semRes.data.record.marks || [];
+      }
+      if (semRes.success && semRes.data?.lockedSemesters) {
+        setLockedSemesters(semRes.data.lockedSemesters);
       }
 
       setUserMarks(marks);
@@ -123,7 +129,10 @@ export const SemesterPage: React.FC = () => {
   };
 
   // Handle Mark Input Change
+  const isSemesterLocked = lockedSemesters.includes(activeSemester);
+
   const handleMarkChange = (subjectId: string, rawVal: string) => {
+    if (isSemesterLocked) return;
     const subjectDefs = getSemesterSubjects(activeSemester, curriculum);
     const subDef = subjectDefs.find((s) => s.id === subjectId);
     if (!subDef) return;
@@ -172,6 +181,7 @@ export const SemesterPage: React.FC = () => {
 
   // Reset Current Semester
   const handleResetSemester = async () => {
+    if (isSemesterLocked) return;
     try {
       setSaveStatus('saving');
       const res = await academicService.resetSemesterMarks(activeSemester);
@@ -242,10 +252,16 @@ export const SemesterPage: React.FC = () => {
                 }`}
               >
                 <span>Semester {sem}</span>
-                {isDone && (
-                  <CheckCircle2
-                    className={`w-4 h-4 ${isActive ? 'text-white' : 'text-emerald-500'}`}
+                {lockedSemesters.includes(sem) ? (
+                  <Lock
+                    className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-teal-600'}`}
                   />
+                ) : (
+                  isDone && (
+                    <CheckCircle2
+                      className={`w-4 h-4 ${isActive ? 'text-white' : 'text-emerald-500'}`}
+                    />
+                  )
                 )}
               </button>
             );
@@ -280,7 +296,22 @@ export const SemesterPage: React.FC = () => {
           errorMessage={errorMessage}
           onReset={handleResetSemester}
           onManualSave={handleManualSave}
+          isLocked={isSemesterLocked}
         />
+      )}
+
+      {isSemesterLocked && (
+        <div className="rounded-xl border border-teal-200 bg-teal-50 px-5 py-3.5 flex items-start sm:items-center gap-3 text-xs sm:text-sm text-teal-900 shadow-xs">
+          <Lock className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5 sm:mt-0" />
+          <div>
+            <p className="font-bold">
+              Semester {activeSemester} Marks Verified &amp; Locked by Department
+            </p>
+            <p className="text-xs text-teal-700 mt-0.5">
+              These marks have been verified against your official marksheet and locked for integrity. Contact your CSDA Department Admin if any adjustment is required.
+            </p>
+          </div>
+        </div>
       )}
 
       {/* Header Info Banner for Current Semester */}
@@ -309,6 +340,7 @@ export const SemesterPage: React.FC = () => {
           subjects={calculation.subjects}
           onMarkChange={handleMarkChange}
           isSaving={saveStatus === 'saving'}
+          isLocked={isSemesterLocked}
         />
       )}
     </div>

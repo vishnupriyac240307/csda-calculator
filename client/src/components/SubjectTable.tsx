@@ -7,9 +7,10 @@ interface SubjectTableProps {
   subjects: SubjectCalculationDetail[];
   onMarkChange: (subjectId: string, value: string) => void;
   isSaving?: boolean;
+  isLocked?: boolean;
 }
 
-export const SubjectTable: React.FC<SubjectTableProps> = ({ subjects, onMarkChange, isSaving }) => {
+export const SubjectTable: React.FC<SubjectTableProps> = ({ subjects, onMarkChange, isSaving, isLocked = false }) => {
   const includedSubjects = subjects.filter((s) => s.isIncludedInGPA);
 
   return (
@@ -50,6 +51,7 @@ export const SubjectTable: React.FC<SubjectTableProps> = ({ subjects, onMarkChan
                   detail={sub}
                   onMarkChange={onMarkChange}
                   isSaving={isSaving}
+                  isLocked={isLocked}
                 />
               ))}
             </tbody>

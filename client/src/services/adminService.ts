@@ -10,7 +10,12 @@ import {
   StudentSemesterOverview,
   SubjectMarkEntry
 } from '../types';
-import { buildMergedCurriculum, createServiceError, getSubjectMapping } from './supabaseHelpers';
+import {
+  buildMergedCurriculum,
+  createServiceError,
+  getSubjectMapping,
+  normalizeLockedSemesters
+} from './supabaseHelpers';
 import { getYearFromRollNumber } from '../utils/yearCategory';
 
 async function extractFnErrorMessage(fnError: any, fallback: string): Promise<string> {
@@ -34,7 +39,7 @@ export const adminService = {
       buildMergedCurriculum(),
       supabase
         .from('profiles')
-        .select('id, full_name, register_number, college_email, username, role, account_status')
+        .select('id, full_name, register_number, college_email, username, role, account_status, locked_semesters')
         .eq('role', 'student')
         .order('register_number', { ascending: true }),
       supabase
@@ -125,6 +130,7 @@ export const adminService = {
         displayOverallPercentage: overall.displayOverallPercentage,
         completedSemestersCount: overall.completedSemestersCount,
         isFinalCGPA: overall.isFinalCGPA,
+        lockedSemesters: normalizeLockedSemesters(p.locked_semesters),
         status
       });
     }
@@ -210,5 +216,40 @@ export const adminService = {
     if (!data?.success) {
       throw createServiceError(data?.message || 'Failed to delete student account.', 400);
     }
+  },
+
+  async toggleSemesterLock(
+    studentId: string,
+    semester: number,
+    shouldLock: boolean
+  ): Promise<number[]> {
+    const { data: row, error: fetchErr } = await supabase
+      .from('profiles')
+      .select('locked_semesters')
+      .eq('id', studentId)
+      .single();
+
+    if (fetchErr) {
+      throw createServiceError(fetchErr.message || 'Failed to read student lock state.', 400);
+    }
+
+    const current = new Set(normalizeLockedSemesters(row?.locked_semesters));
+    if (shouldLock) {
+      current.add(semester);
+    } else {
+      current.delete(semester);
+    }
+    const nextLocked = Array.from(current).sort((a, b) => a - b);
+
+    const { error: updErr } = await supabase
+      .from('profiles')
+      .update({ locked_semesters: nextLocked })
+      .eq('id', studentId);
+
+    if (updErr) {
+      throw createServiceError(updErr.message || 'Failed to update semester lock status.', 403);
+    }
+
+    return nextLocked;
   }
 };

@@ -1,15 +1,16 @@
 import React from 'react';
 import { SubjectCalculationDetail } from '../types';
 import { getSubjectGrade } from '../utils/classification';
-import { AlertCircle, FlaskConical, BookOpen, ShieldAlert, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, FlaskConical, BookOpen, ShieldAlert, CheckCircle2, Lock } from 'lucide-react';
 
 interface SubjectRowProps {
   detail: SubjectCalculationDetail;
   onMarkChange: (subjectId: string, value: string) => void;
   isSaving?: boolean;
+  isLocked?: boolean;
 }
 
-export const SubjectRow: React.FC<SubjectRowProps> = ({ detail, onMarkChange }) => {
+export const SubjectRow: React.FC<SubjectRowProps> = ({ detail, onMarkChange, isLocked = false }) => {
   const {
     subjectId,
     code,
@@ -117,11 +118,16 @@ export const SubjectRow: React.FC<SubjectRowProps> = ({ detail, onMarkChange }) 
             min={0}
             max={maxMarks}
             step="any"
-            placeholder="Enter marks"
+            disabled={isLocked}
+            placeholder={isLocked ? 'Locked' : 'Enter marks'}
             value={marksObtained !== null ? marksObtained : ''}
-            onChange={(e) => onMarkChange(subjectId, e.target.value)}
+            onChange={(e) => {
+              if (!isLocked) onMarkChange(subjectId, e.target.value);
+            }}
             className={`w-28 text-center font-mono font-bold text-sm py-1.5 px-2 rounded-lg border focus:outline-none transition-all shadow-sm ${
-              !isValid
+              isLocked
+                ? 'border-teal-200 bg-teal-50/40 text-slate-700 cursor-not-allowed'
+                : !isValid
                 ? 'border-red-500 bg-red-50 text-red-900 focus:ring-2 focus:ring-red-200'
                 : marksObtained !== null
                 ? isIncludedInGPA
@@ -130,7 +136,12 @@ export const SubjectRow: React.FC<SubjectRowProps> = ({ detail, onMarkChange }) 
                 : 'border-slate-300 bg-white text-slate-800 placeholder:text-slate-400 placeholder:font-normal placeholder:text-xs focus:border-csda-500 focus:ring-2 focus:ring-csda-100'
             }`}
           />
-          {errorMessage ? (
+          {isLocked ? (
+            <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-teal-700 mt-1">
+              <Lock className="w-3 h-3 flex-shrink-0" />
+              <span>Verified Lock</span>
+            </div>
+          ) : errorMessage ? (
             <div className="flex items-center justify-center gap-1 text-[11px] font-semibold text-red-600 mt-1 max-w-[140px] text-center">
               <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
               <span>{errorMessage}</span>

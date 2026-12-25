@@ -114,6 +114,7 @@ export interface UserProfile {
   email: string;
   username: string;
   role?: 'student' | 'admin';
+  lockedSemesters?: number[];
   createdAt?: string;
   updatedAt?: string;
 }
@@ -150,6 +151,7 @@ export interface StudentAdminData {
   displayOverallPercentage: string;
   completedSemestersCount: number;
   isFinalCGPA: boolean;
+  lockedSemesters?: number[];
   status: 'Completed' | 'In Progress' | 'Not Started';
 }
 

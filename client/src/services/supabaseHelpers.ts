@@ -26,6 +26,14 @@ export interface SubjectMappingCache {
 
 let mappingCache: SubjectMappingCache | null = null;
 
+export function normalizeLockedSemesters(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  const valid = raw
+    .map((n) => Number(n))
+    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 6);
+  return Array.from(new Set(valid)).sort((a, b) => a - b);
+}
+
 export function mapProfileRow(row: any): UserProfile {
   const email = row.college_email || '';
   const fallbackUsername = email ? email.split('@')[0].toLowerCase() : (row.register_number || '').toLowerCase();
@@ -37,6 +45,7 @@ export function mapProfileRow(row: any): UserProfile {
     email,
     username: row.username || fallbackUsername,
     role: row.role === 'admin' ? 'admin' : 'student',
+    lockedSemesters: normalizeLockedSemesters(row.locked_semesters),
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };

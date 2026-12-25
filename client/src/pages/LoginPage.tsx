@@ -3,7 +3,6 @@ import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-do
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/authService';
 import {
-  GraduationCap,
   AtSign,
   Lock,
   Eye,
@@ -112,9 +111,16 @@ export const LoginPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <Link to="/" className="inline-flex items-center gap-2 group mb-3">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-csda-600 to-csda-800 text-white flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
-            <GraduationCap className="w-7 h-7" />
+        <Link to="/" className="inline-flex items-center justify-center group mb-4">
+          <div
+            className="rounded-2xl px-4 py-2 border border-slate-200 shadow-sm group-hover:scale-[1.02] transition-transform"
+            style={{ backgroundColor: '#ffffff' }}
+          >
+            <img
+              src="/kprcas-logo.png"
+              alt="KPR College of Arts Science and Research"
+              className="h-11 w-auto object-contain"
+            />
           </div>
         </Link>
         <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
