@@ -1,14 +1,23 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { academicService } from '../services/academicService';
 import { curriculumService } from '../services/curriculumService';
 import {
   CurriculumConfig,
+  OverallAcademicSummary,
   SemesterCalculationResult,
   SubjectMarkEntry
 } from '../types';
-import { initialCurriculum, getSemesterSubjects } from '../data/curriculum';
-import { calculateSemesterResults, validateMarks } from '../utils/calculation';
+import {
+  initialCurriculum,
+  getSemesterSubjects,
+  calculateTotalCurriculumCredits
+} from '../data/curriculum';
+import {
+  calculateOverallSummary,
+  calculateSemesterResults,
+  validateMarks
+} from '../utils/calculation';
 import { SubjectTable } from '../components/SubjectTable';
 import { SGPAResult } from '../components/SGPAResult';
 import {
@@ -18,7 +27,11 @@ import {
   Loader2,
   Sparkles,
   CheckCircle2,
-  Lock
+  Lock,
+  SlidersHorizontal,
+  RotateCcw,
+  X,
+  ArrowRight
 } from 'lucide-react';
 
 export const SemesterPage: React.FC = () => {
@@ -32,6 +45,11 @@ export const SemesterPage: React.FC = () => {
   const [calculation, setCalculation] = useState<SemesterCalculationResult | null>(null);
   const [completedSemesters, setCompletedSemesters] = useState<Record<number, boolean>>({});
   const [lockedSemesters, setLockedSemesters] = useState<number[]>([]);
+  const [allSemesterResults, setAllSemesterResults] = useState<SemesterCalculationResult[]>([]);
+
+  // Zero-DB What-If / Arrear (RA) Impact Simulator state (never persisted)
+  const [simulationMode, setSimulationMode] = useState(false);
+  const [simulatedMarks, setSimulatedMarks] = useState<SubjectMarkEntry[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -51,6 +69,7 @@ export const SemesterPage: React.FC = () => {
         }
         setCompletedSemesters(map);
         setLockedSemesters(allRes.data.lockedSemesters || []);
+        setAllSemesterResults(allRes.data.semesterResults);
       }
     } catch {
       // ignore
@@ -107,6 +126,8 @@ export const SemesterPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    setSimulationMode(false);
+    setSimulatedMarks([]);
     loadSemesterData(activeSemester);
   }, [activeSemester]);
 
@@ -132,12 +153,30 @@ export const SemesterPage: React.FC = () => {
   const isSemesterLocked = lockedSemesters.includes(activeSemester);
 
   const handleMarkChange = (subjectId: string, rawVal: string) => {
-    if (isSemesterLocked) return;
+    if (!simulationMode && isSemesterLocked) return;
     const subjectDefs = getSemesterSubjects(activeSemester, curriculum);
     const subDef = subjectDefs.find((s) => s.id === subjectId);
     if (!subDef) return;
 
     const valResult = validateMarks(rawVal, subDef.maxMarks);
+
+    if (simulationMode) {
+      const updatedSimMarks = [...simulatedMarks];
+      const existingSimIdx = updatedSimMarks.findIndex((m) => m.subjectId === subjectId);
+      if (existingSimIdx >= 0) {
+        updatedSimMarks[existingSimIdx] = {
+          subjectId,
+          marksObtained: valResult.numericValue
+        };
+      } else {
+        updatedSimMarks.push({
+          subjectId,
+          marksObtained: valResult.numericValue
+        });
+      }
+      setSimulatedMarks(updatedSimMarks);
+      return;
+    }
 
     // Update marks array
     const updatedMarks = [...userMarks];
@@ -173,6 +212,7 @@ export const SemesterPage: React.FC = () => {
   };
 
   const handleManualSave = () => {
+    if (simulationMode || isSemesterLocked) return;
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
     }
@@ -181,7 +221,7 @@ export const SemesterPage: React.FC = () => {
 
   // Reset Current Semester
   const handleResetSemester = async () => {
-    if (isSemesterLocked) return;
+    if (simulationMode || isSemesterLocked) return;
     try {
       setSaveStatus('saving');
       const res = await academicService.resetSemesterMarks(activeSemester);
@@ -202,6 +242,56 @@ export const SemesterPage: React.FC = () => {
 
   const switchSemester = (semNum: number) => {
     setSearchParams({ sem: semNum.toString() });
+  };
+
+  const displayedCalculation = useMemo(() => {
+    if (!simulationMode) return calculation;
+    const subjectDefs = getSemesterSubjects(activeSemester, curriculum);
+    return calculateSemesterResults(activeSemester, subjectDefs, simulatedMarks);
+  }, [simulationMode, calculation, activeSemester, curriculum, simulatedMarks]);
+
+  const { officialOverallSummary, simulatedOverallSummary } = useMemo((): {
+    officialOverallSummary: OverallAcademicSummary | null;
+    simulatedOverallSummary: OverallAcademicSummary | null;
+  } => {
+    if (!calculation || !displayedCalculation || allSemesterResults.length === 0) {
+      return { officialOverallSummary: null, simulatedOverallSummary: null };
+    }
+    const totalCredits = calculateTotalCurriculumCredits(curriculum);
+    const officialSems = allSemesterResults.map((sem) =>
+      sem.semester === activeSemester ? calculation : sem
+    );
+    const simulatedSems = allSemesterResults.map((sem) =>
+      sem.semester === activeSemester ? displayedCalculation : sem
+    );
+    return {
+      officialOverallSummary: calculateOverallSummary(officialSems, totalCredits),
+      simulatedOverallSummary: calculateOverallSummary(simulatedSems, totalCredits)
+    };
+  }, [allSemesterResults, activeSemester, calculation, displayedCalculation, curriculum]);
+
+  const hasArrearInCurrentSemester = Boolean(
+    calculation?.subjects.some(
+      (s) =>
+        s.isIncludedInGPA &&
+        s.marksObtained !== null &&
+        s.maxMarks > 0 &&
+        (s.marksObtained / s.maxMarks) * 100 < 40
+    )
+  );
+
+  const enterSimulationMode = () => {
+    setSimulatedMarks(userMarks.map((m) => ({ ...m })));
+    setSimulationMode(true);
+  };
+
+  const resetSimulationPreview = () => {
+    setSimulatedMarks(userMarks.map((m) => ({ ...m })));
+  };
+
+  const exitSimulationMode = () => {
+    setSimulationMode(false);
+    setSimulatedMarks([]);
   };
 
   if (loading) {
@@ -288,19 +378,131 @@ export const SemesterPage: React.FC = () => {
         </div>
       </div>
 
+      {simulationMode && calculation && displayedCalculation && (
+        <div className="rounded-2xl border border-amber-300 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/35 px-5 py-4 shadow-sm space-y-3 print:hidden">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 shrink-0">
+                <SlidersHorizontal className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-sm font-extrabold text-amber-950 dark:text-amber-100">
+                  Score Impact Simulator Active (Preview Only — Not Saved)
+                </p>
+                <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5">
+                  Edit any subject mark below (including RA / locked subjects) to preview how re-appear or improved marks affect your SGPA and overall CGPA.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={resetSimulationPreview}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 hover:bg-amber-100/60 transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Preview</span>
+              </button>
+              <button
+                type="button"
+                onClick={exitSimulationMode}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Exit Simulator</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div className="rounded-xl bg-white/90 dark:bg-slate-900/70 border border-amber-200 dark:border-amber-800/60 px-4 py-2.5 flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                Semester {activeSemester} SGPA
+              </span>
+              <div className="flex items-center gap-2 text-sm font-extrabold">
+                <span className="text-slate-500 dark:text-slate-400">
+                  {calculation.sgpa !== null ? calculation.sgpa.toFixed(2) : '--'}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 text-amber-600" />
+                <span className="text-amber-700 dark:text-amber-300">
+                  {displayedCalculation.sgpa !== null
+                    ? displayedCalculation.sgpa.toFixed(2)
+                    : '--'}
+                </span>
+                {calculation.sgpa !== null && displayedCalculation.sgpa !== null && (
+                  <span
+                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                      displayedCalculation.sgpa - calculation.sgpa > 0
+                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'
+                        : displayedCalculation.sgpa - calculation.sgpa < 0
+                          ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300'
+                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                    }`}
+                  >
+                    {displayedCalculation.sgpa - calculation.sgpa >= 0 ? '+' : ''}
+                    {(displayedCalculation.sgpa - calculation.sgpa).toFixed(2)}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {officialOverallSummary && simulatedOverallSummary && (
+              <div className="rounded-xl bg-white/90 dark:bg-slate-900/70 border border-amber-200 dark:border-amber-800/60 px-4 py-2.5 flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                  Projected Overall CGPA
+                </span>
+                <div className="flex items-center gap-2 text-sm font-extrabold">
+                  <span className="text-slate-500 dark:text-slate-400">
+                    {officialOverallSummary.cgpa !== null
+                      ? officialOverallSummary.cgpa.toFixed(2)
+                      : '--'}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 text-amber-600" />
+                  <span className="text-amber-700 dark:text-amber-300">
+                    {simulatedOverallSummary.cgpa !== null
+                      ? simulatedOverallSummary.cgpa.toFixed(2)
+                      : '--'}
+                  </span>
+                  {officialOverallSummary.cgpa !== null &&
+                    simulatedOverallSummary.cgpa !== null && (
+                      <span
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                          simulatedOverallSummary.cgpa - officialOverallSummary.cgpa > 0
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'
+                            : simulatedOverallSummary.cgpa - officialOverallSummary.cgpa < 0
+                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300'
+                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                        }`}
+                      >
+                        {simulatedOverallSummary.cgpa - officialOverallSummary.cgpa >= 0
+                          ? '+'
+                          : ''}
+                        {(
+                          simulatedOverallSummary.cgpa - officialOverallSummary.cgpa
+                        ).toFixed(2)}
+                      </span>
+                    )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Prominent SGPA Result Card (Placed directly above table matching Image 1) */}
-      {calculation && (
+      {displayedCalculation && (
         <SGPAResult
-          calculation={calculation}
-          saveStatus={saveStatus}
-          errorMessage={errorMessage}
+          calculation={displayedCalculation}
+          saveStatus={simulationMode ? 'idle' : saveStatus}
+          errorMessage={simulationMode ? undefined : errorMessage}
           onReset={handleResetSemester}
           onManualSave={handleManualSave}
-          isLocked={isSemesterLocked}
+          isLocked={simulationMode || isSemesterLocked}
         />
       )}
 
-      {isSemesterLocked && (
+      {isSemesterLocked && !simulationMode && (
         <div className="rounded-xl border border-teal-200 bg-teal-50 px-5 py-3.5 flex items-start sm:items-center gap-3 text-xs sm:text-sm text-teal-900 shadow-xs">
           <Lock className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5 sm:mt-0" />
           <div>
@@ -328,19 +530,48 @@ export const SemesterPage: React.FC = () => {
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 text-slate-500">
-          <ShieldCheck className="w-4 h-4 text-emerald-600" />
-          <span>Core + Allied + Skill Based official CSDA courses</span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1.5 text-slate-500">
+            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <span>Core + Allied + Skill Based official CSDA courses</span>
+          </div>
+          {!simulationMode ? (
+            <button
+              type="button"
+              onClick={enterSimulationMode}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors print:hidden ${
+                hasArrearInCurrentSemester
+                  ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800'
+                  : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>
+                {hasArrearInCurrentSemester
+                  ? 'Simulate Re-appear Score'
+                  : 'Simulate Score Impact'}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={exitSimulationMode}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 transition-colors print:hidden"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Exit Simulation</span>
+            </button>
+          )}
         </div>
       </div>
 
       {/* Subject Marks Table */}
-      {calculation && (
+      {displayedCalculation && (
         <SubjectTable
-          subjects={calculation.subjects}
+          subjects={displayedCalculation.subjects}
           onMarkChange={handleMarkChange}
-          isSaving={saveStatus === 'saving'}
-          isLocked={isSemesterLocked}
+          isSaving={!simulationMode && saveStatus === 'saving'}
+          isLocked={simulationMode ? false : isSemesterLocked}
         />
       )}
     </div>

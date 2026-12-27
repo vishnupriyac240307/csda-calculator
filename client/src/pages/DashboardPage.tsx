@@ -16,6 +16,11 @@ import { calculateOverallSummary, calculateSemesterResults } from '../utils/calc
 import { getYearFromRollNumber } from '../utils/yearCategory';
 import { formatAcademicSummaryForCopy } from '../utils/classification';
 import { downloadAchievementCardPng } from '../utils/achievementCardPng';
+import {
+  buildStudentActivityFeed,
+  computeSemesterMomentum,
+  RawStudentAuditRow
+} from '../utils/semesterMomentum';
 import { DashboardCard } from '../components/DashboardCard';
 import { SemesterCard } from '../components/SemesterCard';
 import { PerformanceChart } from '../components/PerformanceChart';
@@ -26,6 +31,7 @@ import { CgpaDashboardBanner } from '../components/CgpaDashboardBanner';
 import { TargetCgpaPlanner } from '../components/TargetCgpaPlanner';
 import { PortfolioReadinessCard } from '../components/PortfolioReadinessCard';
 import { DepartmentNoticeBanner } from '../components/DepartmentNoticeBanner';
+import { StudentActivityFeed } from '../components/StudentActivityFeed';
 import {
   Award,
   BookOpen,
@@ -54,6 +60,7 @@ export const DashboardPage: React.FC = () => {
   const [batchStats, setBatchStats] = useState<StudentBatchStats | null>(null);
   const [marksheets, setMarksheets] = useState<MarksheetRecord[]>([]);
   const [lockedSemesters, setLockedSemesters] = useState<number[]>([]);
+  const [auditLogs, setAuditLogs] = useState<RawStudentAuditRow[]>([]);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [exportingCard, setExportingCard] = useState(false);
 
@@ -62,11 +69,12 @@ export const DashboardPage: React.FC = () => {
       try {
         setLoading(true);
         setError(null);
-        const [res, bStats, docs] = await Promise.all([
+        const [res, bStats, docs, , myLogs] = await Promise.all([
           academicService.getAllAcademicRecords(),
           academicService.getBatchStats().catch(() => null),
           marksheetService.getMyMarksheets().catch(() => [] as MarksheetRecord[]),
-          cohortService.fetchCohortConfig().catch(() => null)
+          cohortService.fetchCohortConfig().catch(() => null),
+          academicService.getMyAuditLogs(20).catch(() => [] as RawStudentAuditRow[])
         ]);
         if (res.success && res.data) {
           setSummary(res.data.overallSummary);
@@ -75,6 +83,7 @@ export const DashboardPage: React.FC = () => {
         }
         setBatchStats(bStats);
         setMarksheets(docs);
+        setAuditLogs(myLogs);
       } catch (err: any) {
         console.error('Failed to load academic records', err);
         // Fallback to local default calculation if network glitch
@@ -437,15 +446,32 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {semesterResults.map((sem) => (
-            <SemesterCard
-              key={sem.semester}
-              result={sem}
-              isLocked={lockedSemesters.includes(sem.semester)}
-            />
-          ))}
+          {(() => {
+            const momentumMap = computeSemesterMomentum(semesterResults);
+            return semesterResults.map((sem) => {
+              const momentum = momentumMap.get(sem.semester);
+              return (
+                <SemesterCard
+                  key={sem.semester}
+                  result={sem}
+                  isLocked={lockedSemesters.includes(sem.semester)}
+                  sgpaDelta={momentum?.sgpaDelta ?? null}
+                  isBestSemester={Boolean(momentum?.isBestSemester)}
+                />
+              );
+            });
+          })()}
         </div>
       </div>
+
+      {/* Verification & Academic Activity Timeline */}
+      <StudentActivityFeed
+        items={buildStudentActivityFeed({
+          marksheets,
+          lockedSemesters,
+          auditLogs
+        })}
+      />
 
       {/* Semester Summary Table */}
       <SemesterSummary semesters={semesterResults} />

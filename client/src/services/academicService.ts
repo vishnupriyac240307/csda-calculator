@@ -371,6 +371,49 @@ export const academicService = {
     };
   },
 
+  async getMyAuditLogs(limit = 20): Promise<
+    {
+      id: string;
+      subjectName: string;
+      subjectCode: string;
+      semesterNumber: number | null;
+      oldMarks: number | null;
+      newMarks: number | null;
+      action: string;
+      changedAt: string;
+    }[]
+  > {
+    const userId = await requireCurrentUserId();
+    const [logsRes, mapping] = await Promise.all([
+      supabase
+        .from('audit_logs')
+        .select('id, subject_id, old_marks, new_marks, action, changed_at, created_at')
+        .eq('student_id', userId)
+        .order('changed_at', { ascending: false })
+        .limit(limit),
+      getSubjectMapping()
+    ]);
+
+    if (logsRes.error) {
+      return [];
+    }
+
+    const subjectMap = new Map(mapping.dbSubjects.map((s) => [s.id, s]));
+    return (logsRes.data || []).map((row: any) => {
+      const sub = row.subject_id ? subjectMap.get(row.subject_id) : null;
+      return {
+        id: row.id,
+        subjectName: sub?.subject_name || 'Subject',
+        subjectCode: sub?.code || 'CSDA',
+        semesterNumber: sub ? sub.semester_number || sub.semester_id : null,
+        oldMarks: row.old_marks !== null && row.old_marks !== undefined ? Number(row.old_marks) : null,
+        newMarks: row.new_marks !== null && row.new_marks !== undefined ? Number(row.new_marks) : null,
+        action: row.action,
+        changedAt: row.changed_at || row.created_at
+      };
+    });
+  },
+
   async getBatchStats(): Promise<StudentBatchStats | null> {
     const { data, error } = await supabase.functions.invoke('student-batch-stats');
     if (error || !data?.success) {

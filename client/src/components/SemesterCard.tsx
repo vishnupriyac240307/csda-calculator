@@ -1,14 +1,21 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { SemesterCalculationResult } from '../types';
-import { CheckCircle2, Clock, AlertCircle, ChevronRight, Calculator, Lock } from 'lucide-react';
+import { CheckCircle2, Clock, AlertCircle, ChevronRight, Calculator, Lock, Trophy, TrendingUp, TrendingDown } from 'lucide-react';
 
 interface SemesterCardProps {
   result: SemesterCalculationResult;
   isLocked?: boolean;
+  sgpaDelta?: number | null;
+  isBestSemester?: boolean;
 }
 
-export const SemesterCard: React.FC<SemesterCardProps> = ({ result, isLocked = false }) => {
+export const SemesterCard: React.FC<SemesterCardProps> = ({
+  result,
+  isLocked = false,
+  sgpaDelta = null,
+  isBestSemester = false
+}) => {
   const { semester, status, sgpa, displaySgpa, completedCredits, totalEligibleCredits, isCompleted } = result;
 
   const statusConfig = {
@@ -39,6 +46,15 @@ export const SemesterCard: React.FC<SemesterCardProps> = ({ result, isLocked = f
             Semester {semester}
           </span>
           <div className="flex items-center gap-1.5 flex-wrap justify-end">
+            {isBestSemester && (
+              <span
+                className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border bg-amber-50 text-amber-800 border-amber-300"
+                title="Highest SGPA semester"
+              >
+                <Trophy className="w-2.5 h-2.5 text-amber-600" />
+                <span>Best Sem</span>
+              </span>
+            )}
             {isLocked && (
               <span
                 className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border bg-teal-50 text-teal-800 border-teal-200"
@@ -65,6 +81,25 @@ export const SemesterCard: React.FC<SemesterCardProps> = ({ result, isLocked = f
               <span className="inline-flex items-center gap-0.5 text-xs font-bold px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono">
                 <span>%</span>
                 <span>{result.displayPercentage}</span>
+              </span>
+            )}
+            {sgpaDelta !== null && sgpaDelta !== 0 && (
+              <span
+                className={`inline-flex items-center gap-0.5 text-[11px] font-bold px-2 py-0.5 rounded-lg border font-mono ${
+                  sgpaDelta > 0
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                }`}
+                title="SGPA change vs previous active semester"
+              >
+                {sgpaDelta > 0 ? (
+                  <TrendingUp className="w-3 h-3 text-emerald-600" />
+                ) : (
+                  <TrendingDown className="w-3 h-3 text-rose-600" />
+                )}
+                <span>
+                  {sgpaDelta > 0 ? `+${sgpaDelta.toFixed(2)}` : sgpaDelta.toFixed(2)}
+                </span>
               </span>
             )}
           </div>
