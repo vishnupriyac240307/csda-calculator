@@ -187,7 +187,7 @@ export const LoginPage: React.FC = () => {
                 </label>
                 <Link
                   to="/forgot-password"
-                  className="text-xs font-semibold text-csda-600 hover:text-csda-800"
+                  className="text-xs font-bold text-csda-600 hover:text-csda-800 hover:underline"
                 >
                   Forgot password?
                 </Link>

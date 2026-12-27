@@ -23,18 +23,54 @@ export const ResetPasswordPage: React.FC = () => {
 
   useEffect(() => {
     let mounted = true;
+    let resolved = false;
+    const hasRecoveryTokenInUrl =
+      typeof window !== 'undefined' &&
+      (window.location.hash.includes('access_token=') ||
+        window.location.hash.includes('type=recovery') ||
+        new URLSearchParams(window.location.search).has('code'));
+
+    const markReady = (hasSession: boolean) => {
+      if (!mounted || resolved) return;
+      if (hasSession) {
+        resolved = true;
+        setHasRecoverySession(true);
+        setCheckingLink(false);
+      }
+    };
+
     const checkRecovery = async () => {
       const { data } = await supabase.auth.getSession();
-      if (mounted) {
-        setHasRecoverySession(Boolean(data.session));
+      if (data.session) {
+        markReady(true);
+        return;
+      }
+
+      if (hasRecoveryTokenInUrl) {
+        // Give Supabase detectSessionInUrl a brief window to finish exchanging token/code
+        setTimeout(async () => {
+          if (!mounted || resolved) return;
+          const retry = await supabase.auth.getSession();
+          resolved = true;
+          setHasRecoverySession(Boolean(retry.data.session));
+          setCheckingLink(false);
+        }, 1200);
+        return;
+      }
+
+      if (mounted && !resolved) {
+        resolved = true;
+        setHasRecoverySession(false);
         setCheckingLink(false);
       }
     };
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY' || (event === 'SIGNED_IN' && session)) {
-        setHasRecoverySession(true);
-        setCheckingLink(false);
+      if (
+        event === 'PASSWORD_RECOVERY' ||
+        ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session)
+      ) {
+        markReady(true);
       }
     });
 

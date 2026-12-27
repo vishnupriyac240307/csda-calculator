@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_COHORT_CONFIG } from '../utils/yearCategory';
 
-const { invokeMock, signUpMock } = vi.hoisted(() => ({
+const { invokeMock, signUpMock, resetPasswordForEmailMock } = vi.hoisted(() => ({
   invokeMock: vi.fn(),
-  signUpMock: vi.fn()
+  signUpMock: vi.fn(),
+  resetPasswordForEmailMock: vi.fn()
 }));
 
 vi.mock('../lib/supabase', () => ({
@@ -12,7 +13,8 @@ vi.mock('../lib/supabase', () => ({
       invoke: invokeMock
     },
     auth: {
-      signUp: signUpMock
+      signUp: signUpMock,
+      resetPasswordForEmail: resetPasswordForEmailMock
     },
     from: vi.fn()
   }
@@ -112,5 +114,25 @@ describe('authService.register safeguards', () => {
         confirmPassword: 'Password123'
       })
     ).rejects.toThrow('server profile setup error');
+  });
+
+  it('blocks email password reset for admin and sends reset link with /reset-password redirect for students', async () => {
+    await expect(authService.requestPasswordReset('admin')).rejects.toThrow(
+      'Administrator password cannot be reset via email'
+    );
+    expect(resetPasswordForEmailMock).not.toHaveBeenCalled();
+
+    invokeMock.mockResolvedValue({
+      data: { email: 'vishnupriya.28b24@kprcas.ac.in' },
+      error: null
+    });
+    resetPasswordForEmailMock.mockResolvedValue({ error: null });
+
+    const resolvedEmail = await authService.requestPasswordReset('24CSD066');
+    expect(resolvedEmail).toBe('vishnupriya.28b24@kprcas.ac.in');
+    expect(resetPasswordForEmailMock).toHaveBeenCalledWith(
+      'vishnupriya.28b24@kprcas.ac.in',
+      { redirectTo: 'https://csda-sgpa-cgpa-calculator.vercel.app/reset-password' }
+    );
   });
 });

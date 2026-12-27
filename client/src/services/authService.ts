@@ -230,11 +230,18 @@ export const authService = {
       throw createServiceError('Please enter your registered @kprcas.ac.in email, username, or roll number.', 400);
     }
 
+    if (clean.toLowerCase() === 'admin' || clean.toLowerCase() === 'admin@csda.ac.in') {
+      throw createServiceError(
+        'Administrator password cannot be reset via email. Sign in with the department admin credentials or contact the system maintainer.',
+        400
+      );
+    }
+
     let email: string;
     try {
       email = await resolveIdentifierToEmail(clean);
     } catch {
-      throw createServiceError('No registered account was found with those details.', 404);
+      throw createServiceError('No registered student account was found with those details.', 404);
     }
 
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -242,7 +249,14 @@ export const authService = {
     });
 
     if (error) {
-      throw createServiceError(error.message || 'Failed to send password reset email.', 400);
+      const msg = error.message || 'Failed to send password reset email.';
+      if (msg.toLowerCase().includes('rate limit') || msg.toLowerCase().includes('seconds')) {
+        throw createServiceError(
+          'Too many reset emails requested recently. Please wait 60 seconds and try again.',
+          429
+        );
+      }
+      throw createServiceError(msg, 400);
     }
 
     return email;

@@ -42,6 +42,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const { data: listener } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
         setUser(null);
+      } else if (event === 'PASSWORD_RECOVERY') {
+        if (typeof window !== 'undefined' && window.location.pathname !== '/reset-password') {
+          window.location.replace(`/reset-password${window.location.search}${window.location.hash}`);
+        }
       } else if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
         void refreshUser();
       }
