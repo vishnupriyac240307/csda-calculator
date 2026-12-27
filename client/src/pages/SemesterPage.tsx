@@ -308,7 +308,7 @@ export const SemesterPage: React.FC = () => {
   const currentSemDef = curriculum.semesters.find((s) => s.semester === activeSemester);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5 sm:space-y-6">
       {/* User Requested Prominent Headline Banner */}
       <div className="bg-gradient-to-r from-csda-900 to-csda-800 text-white rounded-2xl p-6 sm:p-8 shadow-md">
         <div className="max-w-3xl">
@@ -325,9 +325,9 @@ export const SemesterPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Clean 6-Semester Navigation [ Semester 1 ✓ ] [ Semester 2 ✓ ] ... matching Image 1 */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-2.5 sm:p-3 shadow-sm flex items-center justify-between gap-3 overflow-x-auto">
-        <div className="flex items-center gap-2">
+      {/* Clean Swipeable 6-Semester Navigation */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-2 sm:p-3 shadow-sm flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x snap-mandatory flex-1 py-0.5">
           {[1, 2, 3, 4, 5, 6].map((sem) => {
             const isDone = completedSemesters[sem];
             const isActive = activeSemester === sem;
@@ -335,7 +335,7 @@ export const SemesterPage: React.FC = () => {
               <button
                 key={sem}
                 onClick={() => switchSemester(sem)}
-                className={`px-4 sm:px-5 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap inline-flex items-center gap-2 ${
+                className={`snap-start min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-95 whitespace-nowrap inline-flex items-center gap-2 shrink-0 ${
                   isActive
                     ? 'bg-blue-600 text-white shadow-sm'
                     : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200'
@@ -358,20 +358,22 @@ export const SemesterPage: React.FC = () => {
           })}
         </div>
 
-        <div className="hidden sm:flex items-center gap-2 pr-2">
+        <div className="flex items-center gap-1.5 shrink-0 pl-1 border-l border-slate-100">
           <button
             onClick={() => switchSemester(activeSemester - 1)}
             disabled={activeSemester <= 1}
-            className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30 disabled:pointer-events-none"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 active:scale-95 transition-all disabled:opacity-30 disabled:pointer-events-none"
             title="Previous Semester"
+            aria-label="Previous Semester"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <button
             onClick={() => switchSemester(activeSemester + 1)}
             disabled={activeSemester >= 6}
-            className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30 disabled:pointer-events-none"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 active:scale-95 transition-all disabled:opacity-30 disabled:pointer-events-none"
             title="Next Semester"
+            aria-label="Next Semester"
           >
             <ChevronRight className="w-4 h-4" />
           </button>

@@ -115,6 +115,7 @@ export const SubjectRow: React.FC<SubjectRowProps> = ({ detail, onMarkChange, is
         <div className="inline-block relative">
           <input
             type="number"
+            inputMode="decimal"
             min={0}
             max={maxMarks}
             step="any"
@@ -124,7 +125,7 @@ export const SubjectRow: React.FC<SubjectRowProps> = ({ detail, onMarkChange, is
             onChange={(e) => {
               if (!isLocked) onMarkChange(subjectId, e.target.value);
             }}
-            className={`w-28 text-center font-mono font-bold text-sm py-1.5 px-2 rounded-lg border focus:outline-none transition-all shadow-sm ${
+            className={`w-28 text-center font-mono font-bold text-base sm:text-sm py-2 sm:py-1.5 px-2 rounded-lg border focus:outline-none transition-all shadow-sm ${
               isLocked
                 ? 'border-teal-200 bg-teal-50/40 text-slate-700 cursor-not-allowed'
                 : !isValid

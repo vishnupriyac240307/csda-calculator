@@ -1189,8 +1189,182 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
       </div>
 
-      {/* Main Students Table */}
-      <div className="admin-table-container bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print:overflow-visible print:border-none print:shadow-none">
+      {/* Mobile APK-Friendly Student Cards View (Hidden on md+ & Print) */}
+      <div className="md:hidden space-y-3 no-print">
+        {processedStudents.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-400">
+            No student records found matching your search.
+          </div>
+        ) : (
+          processedStudents.map((student, idx) => {
+            const rankNumber = idx + 1;
+            const docs = marksheetsByStudent.get(student.id) || [];
+            const docSems = new Set(docs.map((d) => d.semesterNumber));
+            const missingCompleted = student.semesterDetails.some(
+              (sem) => sem.status === 'Completed' && !docSems.has(sem.semester)
+            );
+
+            return (
+              <div
+                key={`mobile-card-${student.id}`}
+                className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <span
+                      className={`inline-flex items-center justify-center w-8 h-8 rounded-full text-xs shrink-0 font-mono ${
+                        isRankMode && rankNumber === 1
+                          ? 'bg-amber-100 text-amber-900 border border-amber-300 font-black'
+                          : isRankMode && rankNumber === 2
+                          ? 'bg-slate-200 text-slate-800 font-black'
+                          : isRankMode && rankNumber === 3
+                          ? 'bg-amber-50 text-amber-700 font-bold border border-amber-200'
+                          : 'bg-slate-100 text-slate-700 font-bold'
+                      }`}
+                    >
+                      {isRankMode ? `#${rankNumber}` : rankNumber}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono text-xs font-extrabold text-slate-900">
+                          {student.rollNumber}
+                        </span>
+                        {student.yearCategory !== 'Other' && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+                            {student.yearCategory}
+                          </span>
+                        )}
+                        {student.accountStatus === 'suspended' && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200">
+                            Suspended
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-bold text-sm text-slate-900 truncate mt-0.5">
+                        {student.fullName}
+                      </p>
+                      <p className="text-[11px] text-slate-400 font-mono truncate">
+                        {student.email}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <span
+                      className={`inline-block px-2.5 py-1 rounded-lg font-mono text-sm font-black ${
+                        student.cgpa !== null && student.cgpa >= 8.5
+                          ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                          : student.cgpa !== null && student.cgpa >= 7.0
+                          ? 'bg-csda-50 text-csda-900 border border-csda-200'
+                          : 'bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      {student.cgpa !== null ? student.cgpa.toFixed(2) : '--'}
+                    </span>
+                    <span className="block text-[10px] font-mono font-bold text-emerald-700 mt-0.5">
+                      {student.displayOverallPercentage}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Compact Semesters 1-6 Grid */}
+                <div className="grid grid-cols-6 gap-1.5 bg-slate-50 rounded-xl p-2 border border-slate-100 text-center">
+                  {[1, 2, 3, 4, 5, 6].map((sem) => {
+                    const semData = student.semesters[sem];
+                    const hasSgpa = semData && semData.sgpa !== null;
+                    return (
+                      <div key={sem} className="rounded-lg bg-white border border-slate-200/70 py-1 px-0.5">
+                        <span className="block text-[9px] font-bold text-slate-400">S{sem}</span>
+                        <span className="block text-[11px] font-mono font-extrabold text-slate-800">
+                          {hasSgpa ? semData.sgpa?.toFixed(2) : '—'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] text-slate-600">
+                  <span className="font-mono font-semibold">
+                    Credits: {student.completedCredits}/{student.totalEligibleCredits}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span>Docs: {docs.length}/6</span>
+                    {missingCompleted && (
+                      <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                        Missing Doc
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Touch-Friendly Mobile Action Buttons */}
+                <div className="grid grid-cols-4 gap-1.5 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStudentForMarks(student)}
+                    className="min-h-[40px] flex items-center justify-center gap-1 px-2 py-1.5 rounded-xl bg-csda-50 hover:bg-csda-100 text-csda-700 border border-csda-200 text-xs font-bold active:scale-95 transition-all"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Marks</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStudentForDocs(student)}
+                    className="min-h-[40px] flex items-center justify-center gap-1 px-2 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold active:scale-95 transition-all"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" />
+                    <span>Docs</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStudentForCertificate(student)}
+                    disabled={student.cgpa === null}
+                    className="min-h-[40px] flex items-center justify-center gap-1 px-2 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold active:scale-95 transition-all disabled:opacity-35"
+                  >
+                    <Award className="w-3.5 h-3.5" />
+                    <span>Cert</span>
+                  </button>
+                  <div className="grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStudentStatus(student)}
+                      disabled={busyStudentActionId === student.id}
+                      aria-label={
+                        student.accountStatus === 'suspended'
+                          ? 'Reactivate Student Account'
+                          : 'Suspend Student Account'
+                      }
+                      className={`min-h-[40px] flex items-center justify-center rounded-xl active:scale-95 transition-all disabled:opacity-50 ${
+                        student.accountStatus === 'suspended'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-amber-50 text-amber-700 border border-amber-200'
+                      }`}
+                    >
+                      {student.accountStatus === 'suspended' ? (
+                        <UserCheck className="w-3.5 h-3.5" />
+                      ) : (
+                        <Ban className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteConfirmStudent(student)}
+                      disabled={busyStudentActionId === student.id}
+                      aria-label="Delete Student Account"
+                      className="min-h-[40px] flex items-center justify-center rounded-xl bg-rose-50 text-rose-700 border border-rose-200 active:scale-95 transition-all disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Main Students Table (Desktop + Always Printed A4 Landscape) */}
+      <div className="hidden md:block print:block admin-table-container bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print:overflow-visible print:border-none print:shadow-none">
         <div className="overflow-x-auto print:overflow-visible">
           <table className="w-full text-left text-xs sm:text-sm admin-print-table print:table-fixed">
             <colgroup className="hidden print:table-column-group">
