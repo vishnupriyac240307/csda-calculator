@@ -1,4 +1,3 @@
-import JSZip from 'jszip';
 import { supabase } from '../lib/supabase';
 import { AdminStudentMarksheet, MarksheetRecord, MarksheetVerificationStatus } from '../types';
 import { createServiceError, requireCurrentUserId } from './supabaseHelpers';
@@ -224,6 +223,7 @@ export const marksheetService = {
       throw createServiceError('No marksheets available to export for this filter.', 400);
     }
 
+    const { default: JSZip } = await import('jszip');
     const zip = new JSZip();
     let completed = 0;
 
