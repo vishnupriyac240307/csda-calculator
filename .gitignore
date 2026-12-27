@@ -8,6 +8,14 @@ dist/
 build/
 server/dist/
 client/dist/
+client/android/.gradle/
+client/android/build/
+client/android/app/build/
+client/android/app/src/main/assets/public/
+client/android/capacitor-cordova-android-plugins/
+client/android/local.properties
+*.apk
+apk/
 
 # Environment files - NEVER commit secrets to GitHub!
 .env
