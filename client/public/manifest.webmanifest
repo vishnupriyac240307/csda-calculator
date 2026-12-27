@@ -1,11 +1,13 @@
 {
-  "name": "CSDA Academic Portal",
+  "id": "/",
+  "name": "CSDA SGPA & CGPA Calculator",
   "short_name": "CSDA Portal",
   "description": "SGPA, CGPA Calculator, Official Transcripts & Marksheet Drive for KPRCAS B.Sc. CSDA",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
+  "categories": ["education", "utilities"],
   "theme_color": "#026bc7",
   "background_color": "#090d16",
   "icons": [
@@ -20,6 +22,26 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Enter Semester Marks",
+      "short_name": "Marks",
+      "url": "/semesters",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Academic Transcript",
+      "short_name": "Results",
+      "url": "/results",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Marksheet Drive",
+      "short_name": "Drive",
+      "url": "/drive",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

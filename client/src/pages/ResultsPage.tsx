@@ -26,7 +26,10 @@ import {
   ImageDown,
   FileSpreadsheet,
   PenLine,
-  X
+  X,
+  LayoutList,
+  FileCheck2,
+  Lock
 } from 'lucide-react';
 
 export const ResultsPage: React.FC = () => {
@@ -34,7 +37,9 @@ export const ResultsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<OverallAcademicSummary | null>(null);
   const [semesterResults, setSemesterResults] = useState<SemesterCalculationResult[]>([]);
+  const [lockedSemesters, setLockedSemesters] = useState<number[]>([]);
   const [marksheets, setMarksheets] = useState<MarksheetRecord[]>([]);
+  const [transcriptMode, setTranscriptMode] = useState<'detailed' | 'compact'>('detailed');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [generatedAt] = useState<string>(() => new Date().toLocaleString());
   const [copiedSummary, setCopiedSummary] = useState(false);
@@ -55,6 +60,7 @@ export const ResultsPage: React.FC = () => {
       if (res.success && res.data) {
         setSummary(res.data.overallSummary);
         setSemesterResults(res.data.semesterResults);
+        setLockedSemesters(res.data.lockedSemesters || []);
       }
       setMarksheets(docs);
     } catch (err) {
@@ -90,17 +96,19 @@ export const ResultsPage: React.FC = () => {
   }, [verificationUrl]);
 
   const handlePrint = () => {
-    // Inject A4 Portrait styles with tight print margins and multi-page support
+    // Inject A4 Portrait styles with tight print margins and multi-page (or 1-page compact) support
+    const marginCm = transcriptMode === 'compact' ? '0.65cm' : '0.8cm';
+    const fontSizePt = transcriptMode === 'compact' ? '9pt' : '9.5pt';
     const style = document.createElement('style');
     style.id = 'results-print-portrait-style';
     style.innerHTML = `
       @page {
         size: A4 portrait !important;
-        margin: 0.8cm !important;
+        margin: ${marginCm} !important;
       }
       @media print {
         body {
-          font-size: 9.5pt !important;
+          font-size: ${fontSizePt} !important;
         }
         .print-container {
           padding: 0 !important;
@@ -158,6 +166,39 @@ export const ResultsPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          {/* Transcript Format Toggle: Detailed vs 1-Page Compact Placement Summary */}
+          <div
+            className="inline-flex items-center rounded-xl border border-slate-300 bg-slate-100 p-0.5 text-xs font-bold shadow-2xs"
+            role="group"
+            aria-label="Transcript View Format"
+          >
+            <button
+              type="button"
+              onClick={() => setTranscriptMode('detailed')}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg transition-colors ${
+                transcriptMode === 'detailed'
+                  ? 'bg-white text-csda-800 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <LayoutList className="w-3.5 h-3.5" />
+              <span>Detailed</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTranscriptMode('compact')}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg transition-colors ${
+                transcriptMode === 'compact'
+                  ? 'bg-white text-csda-800 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+              title="Condense all 6 semesters onto a single A4 page for internships & placements"
+            >
+              <FileCheck2 className="w-3.5 h-3.5" />
+              <span>1-Page Compact</span>
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={async () => {
@@ -269,7 +310,9 @@ export const ResultsPage: React.FC = () => {
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-csda-600 hover:bg-csda-700 text-white text-xs font-semibold shadow-sm transition-colors"
           >
             <Printer className="w-4 h-4" />
-            <span>Print / Save as PDF</span>
+            <span>
+              {transcriptMode === 'compact' ? 'Print 1-Page Summary PDF' : 'Print / Save as PDF'}
+            </span>
           </button>
 
           <button
@@ -289,8 +332,12 @@ export const ResultsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Official Academic Transcript Document Card (Formatted for Screen & Multi-Page A4 Print) */}
-      <div className="print-container bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-10 space-y-7 print:p-0 print:border-none print:shadow-none print:space-y-5">
+      {/* Official Academic Transcript Document Card (Formatted for Screen & A4 Print) */}
+      <div
+        className={`print-container bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-10 print:p-0 print:border-none print:shadow-none ${
+          transcriptMode === 'compact' ? 'space-y-5 print:space-y-3' : 'space-y-7 print:space-y-5'
+        }`}
+      >
         {/* Document Official Header with KPRCAS Institutional Logo */}
         <div className="border-b-2 border-slate-900 pb-5 text-center sm:text-left flex flex-col sm:flex-row justify-between items-center gap-4">
           <div className="flex flex-col sm:flex-row items-center gap-4">
@@ -306,13 +353,17 @@ export const ResultsPage: React.FC = () => {
             </div>
             <div>
               <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight uppercase">
-                Academic Grade Transcript
+                {transcriptMode === 'compact'
+                  ? 'Compact Academic Summary Record'
+                  : 'Academic Grade Transcript'}
               </h2>
               <p className="text-xs sm:text-sm font-semibold text-csda-800">
                 Department of B.Sc. Computer Science with Data Analytics (CSDA)
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Official Credit-Weighted Semester Performance Record
+                {transcriptMode === 'compact'
+                  ? 'Consolidated 6-Semester Performance Summary (Internship & Placement Copy)'
+                  : 'Official Credit-Weighted Semester Performance Record'}
               </p>
             </div>
           </div>
@@ -422,7 +473,122 @@ export const ResultsPage: React.FC = () => {
           );
         })()}
 
-        {/* Semester-by-Semester Breakdown (Multi-page clean print layout) */}
+        {/* Semester-by-Semester Breakdown OR 1-Page Consolidated Summary */}
+        {transcriptMode === 'compact' ? (
+          <div className="border border-slate-200 rounded-xl overflow-hidden print:overflow-visible print:border-slate-300 shadow-2xs">
+            <div className="bg-slate-100/90 px-4 py-2.5 flex items-center justify-between border-b border-slate-200 print:bg-slate-100">
+              <span className="font-bold text-slate-900 text-sm">
+                Semester-Wise Consolidated Summary (Semesters I – VI)
+              </span>
+              <span className="text-[11px] font-mono font-semibold text-slate-600">
+                Verified Drive Docs: {verifiedMarksheetsCount}/{marksheets.length}
+              </span>
+            </div>
+            <div className="overflow-x-auto print:overflow-visible">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 uppercase text-[10px] tracking-wider">
+                  <tr>
+                    <th className="px-3 py-2.5">Semester</th>
+                    <th className="px-3 py-2.5 text-center">Eligible Credits</th>
+                    <th className="px-3 py-2.5 text-center">Marks Obtained</th>
+                    <th className="px-3 py-2.5 text-center">Percentage</th>
+                    <th className="px-3 py-2.5 text-center">Weighted Pts</th>
+                    <th className="px-3 py-2.5 text-center">SGPA</th>
+                    <th className="px-3 py-2.5 text-center">Standing / Seal</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-800">
+                  {semesterResults.map((sem) => {
+                    const isLocked = lockedSemesters.includes(sem.semester);
+                    const isDocVerified = marksheets.some(
+                      (m) => m.semesterNumber === sem.semester && m.verificationStatus === 'verified'
+                    );
+                    const arrearCount = sem.subjects.filter(
+                      (sub) =>
+                        sub.isIncludedInGPA &&
+                        sub.isValid &&
+                        getSubjectGrade(sub.marksObtained, sub.maxMarks)?.isArrear
+                    ).length;
+
+                    return (
+                      <tr key={sem.semester} className="hover:bg-slate-50/60">
+                        <td className="px-3 py-2.5 font-bold text-slate-900">
+                          Semester {sem.semester}
+                        </td>
+                        <td className="px-3 py-2.5 text-center font-mono">
+                          {sem.completedCredits} / {sem.totalEligibleCredits}
+                        </td>
+                        <td className="px-3 py-2.5 text-center font-mono">
+                          {sem.status === 'Not Started'
+                            ? '—'
+                            : `${sem.totalMarksObtained} / ${sem.totalMaxMarks}`}
+                        </td>
+                        <td className="px-3 py-2.5 text-center font-mono font-bold text-emerald-700">
+                          {sem.displayPercentage}
+                        </td>
+                        <td className="px-3 py-2.5 text-center font-mono">
+                          {sem.status === 'Not Started' ? '—' : sem.totalWeightedPoints.toFixed(2)}
+                        </td>
+                        <td className="px-3 py-2.5 text-center font-mono font-extrabold text-csda-800">
+                          {sem.displaySgpa}
+                        </td>
+                        <td className="px-3 py-2.5 text-center">
+                          <div className="inline-flex items-center justify-center gap-1 flex-wrap">
+                            <span
+                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                                sem.isCompleted
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : sem.status === 'In Progress'
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200'
+                              }`}
+                            >
+                              {sem.status}
+                            </span>
+                            {(isLocked || isDocVerified) && (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+                                <Lock className="w-2.5 h-2.5" />
+                                <span>Verified</span>
+                              </span>
+                            )}
+                            {arrearCount > 0 && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                                {arrearCount} RA
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot className="bg-csda-50/70 border-t-2 border-slate-300 font-bold text-slate-900">
+                  <tr>
+                    <td className="px-3 py-2.5">Overall Cumulative Standing</td>
+                    <td className="px-3 py-2.5 text-center font-mono">
+                      {summary?.completedCredits ?? 0} / {summary?.totalEligibleCredits ?? 84}
+                    </td>
+                    <td className="px-3 py-2.5 text-center font-mono">
+                      {summary?.totalMarksObtained ?? 0} / {summary?.totalMaxMarks ?? 0}
+                    </td>
+                    <td className="px-3 py-2.5 text-center font-mono text-emerald-800">
+                      {summary?.displayOverallPercentage ?? '--'}
+                    </td>
+                    <td className="px-3 py-2.5 text-center font-mono">
+                      {(summary?.totalWeightedPoints ?? 0).toFixed(2)}
+                    </td>
+                    <td className="px-3 py-2.5 text-center font-mono text-base font-black text-csda-900">
+                      {summary?.displayCgpa ?? '--'}
+                    </td>
+                    <td className="px-3 py-2.5 text-center text-[11px] font-extrabold text-csda-800">
+                      {classification?.label ?? summary?.cgpaType}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        ) : (
         <div className="space-y-6 print:space-y-5">
           {semesterResults.map((sem) => (
             <div
@@ -555,6 +721,7 @@ export const ResultsPage: React.FC = () => {
             </div>
           ))}
         </div>
+        )}
 
         {/* Calculation Formula Footer & Verified QR Stamp */}
         <div className="pt-5 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-5 text-xs text-slate-500 print:text-[10px]">
@@ -574,11 +741,18 @@ export const ResultsPage: React.FC = () => {
           </div>
 
           {qrDataUrl && (
-            <button
-              type="button"
+            <div
+              role="button"
+              tabIndex={0}
               onClick={() => setShowQrModal(true)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setShowQrModal(true);
+                }
+              }}
               title="Open Scannable Verification QR Code"
-              className="flex items-center gap-3.5 p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-indigo-300 transition-colors self-start sm:self-center shrink-0 text-left"
+              className="cursor-pointer flex items-center gap-3.5 p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-indigo-300 transition-colors self-start sm:self-center shrink-0 text-left"
             >
               <img
                 src={qrDataUrl}
@@ -604,7 +778,7 @@ export const ResultsPage: React.FC = () => {
                   </span>
                 </p>
               </div>
-            </button>
+            </div>
           )}
         </div>
 

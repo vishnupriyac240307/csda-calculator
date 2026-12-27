@@ -1,10 +1,11 @@
-const CACHE_NAME = 'csda-portal-shell-v1';
+const CACHE_NAME = 'csda-portal-shell-v2';
 const STATIC_SHELL = [
   '/',
   '/manifest.webmanifest',
   '/icon-192.png',
   '/icon-512.png',
-  '/apple-touch-icon.png'
+  '/apple-touch-icon.png',
+  '/kprcas-logo.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -30,7 +31,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first for HTML & assets; fallback to cache when offline
+  // Network-first for HTML & same-origin assets; fallback to cached shell when offline
   event.respondWith(
     fetch(req)
       .then((res) => {
@@ -40,6 +41,12 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match('/')))
+      .catch(() =>
+        caches.match(req).then((cached) => {
+          if (cached) return cached;
+          if (req.mode === 'navigate') return caches.match('/');
+          return undefined;
+        })
+      )
   );
 });

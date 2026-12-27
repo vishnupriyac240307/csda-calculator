@@ -151,3 +151,83 @@ export function computeBatchAnalytics(students: StudentAdminData[]): BatchAnalyt
     semesterAverages
   };
 }
+
+export interface BatchComparisonRow {
+  yearCategory: '1st Year' | '2nd Year' | '3rd Year';
+  prefixHint: string;
+  totalStudents: number;
+  rankedStudents: number;
+  averageCgpa: number | null;
+  topCgpa: number | null;
+  topperId: string | null;
+  topperName: string | null;
+  topperRollNumber: string | null;
+  distinctionCount: number;
+  distinctionRate: number;
+  completionRate: number;
+  isLeadingAverage: boolean;
+}
+
+export function computeBatchComparison(
+  students: StudentAdminData[],
+  prefixes: { first: string; second: string; third: string } = {
+    first: '26',
+    second: '25',
+    third: '24'
+  }
+): BatchComparisonRow[] {
+  const yearSpecs: Array<{
+    yearCategory: '1st Year' | '2nd Year' | '3rd Year';
+    prefixHint: string;
+  }> = [
+    { yearCategory: '1st Year', prefixHint: `${prefixes.first}CSD` },
+    { yearCategory: '2nd Year', prefixHint: `${prefixes.second}CSD` },
+    { yearCategory: '3rd Year', prefixHint: `${prefixes.third}CSD` }
+  ];
+
+  const rows: BatchComparisonRow[] = yearSpecs.map(({ yearCategory, prefixHint }) => {
+    const batch = students.filter((s) => s.yearCategory === yearCategory);
+    const ranked = batch.filter((s) => s.cgpa !== null).sort((a, b) => (b.cgpa ?? 0) - (a.cgpa ?? 0));
+    const distinctionCount = ranked.filter((s) => (s.cgpa ?? 0) >= 9.0).length;
+
+    const avgCgpa =
+      ranked.length > 0
+        ? Number((ranked.reduce((acc, s) => acc + (s.cgpa ?? 0), 0) / ranked.length).toFixed(2))
+        : null;
+
+    const topper = ranked[0] ?? null;
+    const totalCompletedSemesters = batch.reduce((acc, s) => acc + s.completedSemestersCount, 0);
+    const completionRate =
+      batch.length > 0 ? Math.round((totalCompletedSemesters / (batch.length * 6)) * 100) : 0;
+
+    return {
+      yearCategory,
+      prefixHint,
+      totalStudents: batch.length,
+      rankedStudents: ranked.length,
+      averageCgpa: avgCgpa,
+      topCgpa: topper?.cgpa ?? null,
+      topperId: topper?.id ?? null,
+      topperName: topper?.fullName ?? null,
+      topperRollNumber: topper?.rollNumber ?? null,
+      distinctionCount,
+      distinctionRate: ranked.length > 0 ? Math.round((distinctionCount / ranked.length) * 100) : 0,
+      completionRate,
+      isLeadingAverage: false
+    };
+  });
+
+  let bestAvg = -1;
+  let bestYear: string | null = null;
+  for (const r of rows) {
+    if (r.averageCgpa !== null && r.averageCgpa > bestAvg) {
+      bestAvg = r.averageCgpa;
+      bestYear = r.yearCategory;
+    }
+  }
+
+  return rows.map((r) => ({
+    ...r,
+    isLeadingAverage: bestYear !== null && r.yearCategory === bestYear
+  }));
+}

@@ -16,7 +16,10 @@ import {
   ShieldCheck,
   Sun,
   Moon,
-  Download
+  Download,
+  WifiOff,
+  Smartphone,
+  Monitor
 } from 'lucide-react';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -32,6 +35,17 @@ export const Header: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [installPromptEvent, setInstallPromptEvent] =
     useState<BeforeInstallPromptEvent | null>(null);
+  const [isStandalone, setIsStandalone] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      (window.navigator as { standalone?: boolean }).standalone === true
+    );
+  });
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
 
   useEffect(() => {
     const onBeforeInstall = (e: Event) => {
@@ -40,26 +54,38 @@ export const Header: React.FC = () => {
     };
     const onInstalled = () => {
       setInstallPromptEvent(null);
+      setIsStandalone(true);
+      setShowInstallGuide(false);
     };
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     window.addEventListener('appinstalled', onInstalled);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
     return () => {
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('appinstalled', onInstalled);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
     };
   }, []);
 
   const handleInstallApp = async () => {
-    if (!installPromptEvent) return;
-    try {
-      await installPromptEvent.prompt();
-      const choice = await installPromptEvent.userChoice;
-      if (choice.outcome === 'accepted') {
-        setInstallPromptEvent(null);
+    if (installPromptEvent) {
+      try {
+        await installPromptEvent.prompt();
+        const choice = await installPromptEvent.userChoice;
+        if (choice.outcome === 'accepted') {
+          setInstallPromptEvent(null);
+        }
+        return;
+      } catch {
+        // Fallback to manual install guide modal below
       }
-    } catch {
-      // ignore prompt cancellation
     }
+    setShowInstallGuide(true);
   };
 
   const handleLogout = async () => {
@@ -200,8 +226,18 @@ export const Header: React.FC = () => {
                 </span>
               </div>
 
-              {/* PWA Install App Button (shown when browser supports install) */}
-              {installPromptEvent && (
+              {!isOnline && (
+                <span
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold ml-1"
+                  title="Offline mode — cached app shell active"
+                >
+                  <WifiOff className="w-3 h-3" />
+                  <span className="hidden xl:inline">Offline</span>
+                </span>
+              )}
+
+              {/* PWA Install App Button */}
+              {!isStandalone && (
                 <button
                   type="button"
                   onClick={handleInstallApp}
@@ -209,7 +245,7 @@ export const Header: React.FC = () => {
                   className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-csda-50 hover:bg-csda-100 text-csda-700 border border-csda-200 text-xs font-bold transition-colors ml-1"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span className="hidden xl:inline">Install</span>
+                  <span className="hidden xl:inline">Install App</span>
                 </button>
               )}
 
@@ -240,6 +276,17 @@ export const Header: React.FC = () => {
             </div>
           ) : (
             <div className="hidden md:flex items-center gap-3">
+              {!isStandalone && (
+                <button
+                  type="button"
+                  onClick={handleInstallApp}
+                  title="Install CSDA Portal App"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-csda-700 bg-csda-50 hover:bg-csda-100 border border-csda-200 transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Install App</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={toggleTheme}
@@ -276,7 +323,15 @@ export const Header: React.FC = () => {
 
           {/* Mobile Install + Theme Toggle + Hamburger button */}
           <div className="md:hidden flex items-center gap-1.5">
-            {installPromptEvent && (
+            {!isOnline && (
+              <span
+                className="p-2 rounded-lg bg-amber-50 text-amber-700 border border-amber-200"
+                title="Offline mode active"
+              >
+                <WifiOff className="w-4 h-4" />
+              </span>
+            )}
+            {!isStandalone && (
               <button
                 type="button"
                 onClick={handleInstallApp}
@@ -439,6 +494,73 @@ export const Header: React.FC = () => {
               </Link>
             </div>
           )}
+        </div>
+      )}
+      {/* Cross-Browser PWA Install Instructions Modal */}
+      {showInstallGuide && (
+        <div
+          className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print"
+          onClick={() => setShowInstallGuide(false)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/icon-192.png"
+                  alt="CSDA Portal Icon"
+                  className="w-11 h-11 rounded-xl border border-slate-200"
+                />
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    Install CSDA Portal App
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Launch directly from your Mac Dock, Desktop, or Home Screen
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowInstallGuide(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                aria-label="Close Install Guide"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5 text-xs text-slate-700">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-2.5">
+                <Monitor className="w-4 h-4 text-csda-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-slate-900">Mac / Desktop (Chrome, Edge, Safari)</p>
+                  <p className="mt-0.5 text-slate-600">
+                    In <strong>Chrome/Edge</strong>, click the <strong>Install</strong> icon on the right side of the address bar. In <strong>Mac Safari</strong>, choose <strong>File → Add to Dock…</strong>
+                  </p>
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-2.5">
+                <Smartphone className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-slate-900">iPhone / iPad / Android</p>
+                  <p className="mt-0.5 text-slate-600">
+                    In <strong>iOS Safari</strong>, tap <strong>Share → Add to Home Screen</strong>. In <strong>Android Chrome</strong>, open the menu (<strong>⋮</strong>) and tap <strong>Install app</strong>.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowInstallGuide(false)}
+              className="w-full py-2.5 rounded-xl bg-csda-600 hover:bg-csda-700 text-white text-xs font-bold transition-colors"
+            >
+              Got it
+            </button>
+          </div>
         </div>
       )}
     </header>

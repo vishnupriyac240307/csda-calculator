@@ -17,6 +17,8 @@ import {
 import { MarksheetPreviewModal } from '../components/MarksheetPreviewModal';
 import { AdminStudentMarksModal } from '../components/AdminStudentMarksModal';
 import { AdminBatchAnalyticsChart } from '../components/AdminBatchAnalyticsChart';
+import { AdminBatchComparisonCard } from '../components/AdminBatchComparisonCard';
+import { AdminMeritCertificateModal } from '../components/AdminMeritCertificateModal';
 import {
   Users,
   Award,
@@ -79,6 +81,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [zipProgress, setZipProgress] = useState<{ done: number; total: number } | null>(null);
   const [selectedStudentForDocs, setSelectedStudentForDocs] = useState<StudentAdminData | null>(null);
   const [selectedStudentForMarks, setSelectedStudentForMarks] = useState<StudentAdminData | null>(null);
+  const [selectedStudentForCertificate, setSelectedStudentForCertificate] = useState<StudentAdminData | null>(null);
   const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
   const [previewSourceDoc, setPreviewSourceDoc] = useState<AdminStudentMarksheet | null>(null);
   const [previewDoc, setPreviewDoc] = useState<{
@@ -717,7 +720,7 @@ export const AdminDashboardPage: React.FC = () => {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="admin-dashboard-shell max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Header Banner (Hidden in Print) */}
       <div className="bg-gradient-to-r from-csda-950 via-csda-900 to-navy-950 text-white rounded-2xl p-6 sm:p-8 shadow-xl no-print relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -1023,6 +1026,15 @@ export const AdminDashboardPage: React.FC = () => {
                 : students.filter((s) => s.yearCategory === yearFilter)
             }
             scopeLabel={yearFilter === 'all' ? 'Department' : yearFilter}
+          />
+
+          {/* Side-by-Side 1st / 2nd / 3rd Year Batch Comparison & Topper Certificates */}
+          <AdminBatchComparisonCard
+            students={students}
+            cohort={cohort}
+            activeYearFilter={yearFilter}
+            onSelectYear={(yr) => setYearFilter(yr)}
+            onOpenMeritCertificate={(st) => setSelectedStudentForCertificate(st)}
           />
 
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 no-print">
@@ -1412,6 +1424,19 @@ export const AdminDashboardPage: React.FC = () => {
                           >
                             <BookOpen className="w-3 h-3" />
                             <span>Marks</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedStudentForCertificate(student)}
+                            disabled={student.cgpa === null}
+                            title={
+                              student.cgpa !== null
+                                ? 'Generate KPRCAS Merit / Rank Certificate'
+                                : 'Merit Certificate requires entered marks'
+                            }
+                            className="p-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition-colors disabled:opacity-35 disabled:pointer-events-none"
+                          >
+                            <Award className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
@@ -1960,6 +1985,13 @@ export const AdminDashboardPage: React.FC = () => {
         onToggleSemesterLock={handleToggleSemesterLock}
         lockingSemesterKey={lockingSemesterKey}
         onClose={() => setSelectedStudentForMarks(null)}
+      />
+
+      {/* Printable KPRCAS Merit / Rank Certificate Modal */}
+      <AdminMeritCertificateModal
+        student={selectedStudentForCertificate}
+        allStudents={students}
+        onClose={() => setSelectedStudentForCertificate(null)}
       />
 
       {/* Re-upload Remark Modal */}

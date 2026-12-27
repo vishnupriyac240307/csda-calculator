@@ -42,6 +42,11 @@ function applyThemeClass(mode: ThemeMode) {
     root.classList.remove('dark');
     root.style.colorScheme = 'light';
   }
+
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute('content', mode === 'dark' ? '#090d16' : '#026bc7');
+  }
 }
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {

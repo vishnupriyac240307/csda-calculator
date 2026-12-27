@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeBatchAnalytics } from './adminAnalytics';
+import { computeBatchAnalytics, computeBatchComparison } from './adminAnalytics';
 import type { StudentAdminData } from '../types';
 
 function makeStudent(overrides: Partial<StudentAdminData> & { id: string; cgpa: number | null }): StudentAdminData {
@@ -99,5 +99,77 @@ describe('computeBatchAnalytics', () => {
     expect(sem1.avgSgpa).toBe(7.78);
     expect(summary.semesterAverages[1].studentCount).toBe(0);
     expect(summary.semesterAverages[1].avgSgpa).toBeNull();
+  });
+
+  it('compares 1st, 2nd, and 3rd Year cohorts side by side cleanly', () => {
+    const firstYr = makeStudent({
+      id: 'f1',
+      yearCategory: '1st Year',
+      rollNumber: '26CSD001',
+      fullName: 'First Year Topper',
+      cgpa: 8.6,
+      completedSemestersCount: 1
+    });
+    const secondYrA = makeStudent({
+      id: 's1',
+      yearCategory: '2nd Year',
+      rollNumber: '25CSD010',
+      fullName: 'Second Year Distinction',
+      cgpa: 9.4,
+      completedSemestersCount: 3
+    });
+    const secondYrB = makeStudent({
+      id: 's2',
+      yearCategory: '2nd Year',
+      rollNumber: '25CSD011',
+      fullName: 'Second Year Peer',
+      cgpa: 8.6,
+      completedSemestersCount: 3
+    });
+    const thirdYr = makeStudent({
+      id: 't1',
+      yearCategory: '3rd Year',
+      rollNumber: '24CSD066',
+      fullName: 'Third Year Pending',
+      cgpa: null,
+      completedSemestersCount: 0
+    });
+
+    const rows = computeBatchComparison([firstYr, secondYrA, secondYrB, thirdYr]);
+
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toMatchObject({
+      yearCategory: '1st Year',
+      prefixHint: '26CSD',
+      totalStudents: 1,
+      rankedStudents: 1,
+      averageCgpa: 8.6,
+      topperName: 'First Year Topper',
+      distinctionCount: 0,
+      isLeadingAverage: false
+    });
+    expect(rows[1]).toMatchObject({
+      yearCategory: '2nd Year',
+      prefixHint: '25CSD',
+      totalStudents: 2,
+      rankedStudents: 2,
+      averageCgpa: 9.0,
+      topCgpa: 9.4,
+      topperName: 'Second Year Distinction',
+      distinctionCount: 1,
+      distinctionRate: 50,
+      completionRate: 50,
+      isLeadingAverage: true
+    });
+    expect(rows[2]).toMatchObject({
+      yearCategory: '3rd Year',
+      prefixHint: '24CSD',
+      totalStudents: 1,
+      rankedStudents: 0,
+      averageCgpa: null,
+      topCgpa: null,
+      topperName: null,
+      isLeadingAverage: false
+    });
   });
 });
