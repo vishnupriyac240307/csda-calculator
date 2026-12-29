@@ -476,7 +476,7 @@ export const ResultsPage: React.FC = () => {
 
         {/* Semester-by-Semester Breakdown OR 1-Page Consolidated Summary */}
         {transcriptMode === 'compact' ? (
-          <div className="border border-slate-200 rounded-xl overflow-hidden print:overflow-visible print:border-slate-300 shadow-2xs">
+          <div key="compact-view" className="slide-panel-enter border border-slate-200 rounded-xl overflow-hidden print:overflow-visible print:border-slate-300 shadow-2xs">
             <div className="bg-slate-100/90 px-4 py-2.5 flex items-center justify-between border-b border-slate-200 print:bg-slate-100">
               <span className="font-bold text-slate-900 text-sm">
                 Semester-Wise Consolidated Summary (Semesters I – VI)
@@ -590,7 +590,7 @@ export const ResultsPage: React.FC = () => {
             </div>
           </div>
         ) : (
-        <div className="space-y-6 print:space-y-5">
+        <div key="detailed-view" className="space-y-6 print:space-y-5 slide-panel-enter">
           {semesterResults.map((sem) => (
             <div
               key={sem.semester}
@@ -817,7 +817,7 @@ export const ResultsPage: React.FC = () => {
           onClick={() => setShowQrModal(false)}
         >
           <div
-            className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-5 animate-in fade-in zoom-in-95"
+            className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-5 modal-pop-enter"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">

@@ -28,7 +28,7 @@ export const DashboardCard: React.FC<DashboardCardProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 hover:shadow-md transition-shadow">
+    <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 card-hover-lift group hover:border-csda-300">
       <div className="flex items-start justify-between">
         <div>
           <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{title}</p>
@@ -46,7 +46,7 @@ export const DashboardCard: React.FC<DashboardCardProps> = ({
           </div>
           {subtitle && <p className="text-xs text-slate-500 mt-1">{subtitle}</p>}
         </div>
-        <div className="w-12 h-12 rounded-xl bg-csda-50 border border-csda-100 text-csda-600 flex items-center justify-center flex-shrink-0">
+        <div className="w-12 h-12 rounded-xl bg-csda-50 border border-csda-100 text-csda-600 flex items-center justify-center flex-shrink-0 transition-transform duration-200 group-hover:scale-110">
           {icon}
         </div>
       </div>

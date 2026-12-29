@@ -335,10 +335,10 @@ export const SemesterPage: React.FC = () => {
               <button
                 key={sem}
                 onClick={() => switchSemester(sem)}
-                className={`snap-start min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-95 whitespace-nowrap inline-flex items-center gap-2 shrink-0 ${
+                className={`snap-start min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl text-sm font-bold btn-hover-slide whitespace-nowrap inline-flex items-center gap-2 shrink-0 ${
                   isActive
                     ? 'bg-blue-600 text-white shadow-sm'
-                    : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200'
+                    : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 hover:border-csda-300'
                 }`}
               >
                 <span>Semester {sem}</span>
@@ -380,8 +380,9 @@ export const SemesterPage: React.FC = () => {
         </div>
       </div>
 
+      <div key={activeSemester} className="space-y-5 sm:space-y-6 slide-panel-enter">
       {simulationMode && calculation && displayedCalculation && (
-        <div className="rounded-2xl border border-amber-300 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/35 px-5 py-4 shadow-sm space-y-3 print:hidden">
+        <div className="rounded-2xl border border-amber-300 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/35 px-5 py-4 shadow-sm space-y-3 slide-down-enter print:hidden">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
               <div className="p-2 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 shrink-0">
@@ -576,6 +577,7 @@ export const SemesterPage: React.FC = () => {
           isLocked={simulationMode ? false : isSemesterLocked}
         />
       )}
+      </div>
     </div>
   );
 };

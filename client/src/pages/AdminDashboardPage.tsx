@@ -781,7 +781,7 @@ export const AdminDashboardPage: React.FC = () => {
       {/* Year-Specific Department Statistics Cards (Hidden in Print) */}
       {displayedStats && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 no-print">
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm card-hover-lift">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                 {activeKpiYear === 'all' ? 'Total Registered Students' : `${activeKpiYear} Students`}
@@ -799,7 +799,7 @@ export const AdminDashboardPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm card-hover-lift">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                 {activeKpiYear === 'all' ? 'Department Average CGPA' : `${activeKpiYear} Average CGPA`}
@@ -817,7 +817,7 @@ export const AdminDashboardPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm card-hover-lift">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                 {activeKpiYear === 'all' ? 'Highest Cumulative CGPA' : `${activeKpiYear} Top CGPA`}
@@ -835,7 +835,7 @@ export const AdminDashboardPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm card-hover-lift">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                 Completed All 6 Semesters
@@ -942,7 +942,7 @@ export const AdminDashboardPage: React.FC = () => {
       )}
 
       {activeTab === 'rankings' ? (
-        <>
+        <div key="tab-rankings" className="space-y-8 slide-panel-enter">
           {/* Top-3 Podium Banner per Selected Year Batch */}
           {podiumStudents.length > 0 && (
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm no-print">
@@ -986,7 +986,7 @@ export const AdminDashboardPage: React.FC = () => {
                       key={st.id}
                       type="button"
                       onClick={() => setSelectedStudentForMarks(st)}
-                      className={`text-left rounded-xl border p-4 transition-all hover:shadow-md ${styleMap.wrapper}`}
+                      className={`text-left rounded-xl border p-4 card-hover-lift ${styleMap.wrapper}`}
                     >
                       <div className="flex items-center justify-between gap-2 mb-2">
                         <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${styleMap.pill}`}>
@@ -1652,10 +1652,10 @@ export const AdminDashboardPage: React.FC = () => {
           </table>
         </div>
       </div>
-        </>
+        </div>
       ) : (
         /* Admin Uploaded Marksheets Document Explorer */
-        <div className="space-y-4 no-print">
+        <div key="tab-documents" className="space-y-4 no-print slide-panel-enter">
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
               <span className="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">

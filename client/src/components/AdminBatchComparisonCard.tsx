@@ -62,7 +62,7 @@ export const AdminBatchComparisonCard: React.FC<AdminBatchComparisonCardProps> =
           return (
             <div
               key={row.yearCategory}
-              className={`rounded-xl border p-4 transition-all flex flex-col justify-between gap-3 ${
+              className={`rounded-xl border p-4 card-hover-lift flex flex-col justify-between gap-3 ${
                 isSelected
                   ? 'border-csda-400 bg-csda-50/40 shadow-xs'
                   : 'border-slate-200 bg-slate-50/60 hover:border-slate-300'
@@ -157,7 +157,7 @@ export const AdminBatchComparisonCard: React.FC<AdminBatchComparisonCardProps> =
                       type="button"
                       onClick={() => onOpenMeritCertificate(topperStudent)}
                       title={`Generate Merit Certificate for ${topperStudent.fullName}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold shrink-0 transition-colors"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold shrink-0 btn-hover-slide"
                     >
                       <Award className="w-3 h-3" />
                       <span>Certificate</span>

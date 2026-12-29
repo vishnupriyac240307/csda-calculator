@@ -99,7 +99,7 @@ export const Header: React.FC = () => {
                 <>
                   <Link
                     to="/dashboard"
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
                       isActive('/dashboard')
                         ? 'bg-csda-50 text-csda-700 font-semibold'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -111,7 +111,7 @@ export const Header: React.FC = () => {
 
                   <Link
                     to="/semesters"
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
                       location.pathname.startsWith('/semesters')
                         ? 'bg-csda-50 text-csda-700 font-semibold'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -123,7 +123,7 @@ export const Header: React.FC = () => {
 
                   <Link
                     to="/results"
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
                       isActive('/results')
                         ? 'bg-csda-50 text-csda-700 font-semibold'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -135,7 +135,7 @@ export const Header: React.FC = () => {
 
                   <Link
                     to="/drive"
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
                       isActive('/drive')
                         ? 'bg-csda-50 text-csda-700 font-semibold'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -153,7 +153,7 @@ export const Header: React.FC = () => {
               <Link
                 to="/settings"
                 title="Settings & Profile"
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
                   isActive('/settings')
                     ? 'bg-csda-50 text-csda-700 font-semibold'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -286,7 +286,7 @@ export const Header: React.FC = () => {
 
       {/* Mobile dropdown menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-5 space-y-2">
+        <div className="md:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-5 space-y-2 slide-down-enter">
           {isAuthenticated ? (
             <>
               <div className="px-3 py-2 bg-slate-50 rounded-lg mb-3">

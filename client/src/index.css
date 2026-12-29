@@ -31,11 +31,11 @@
   }
 }
 
-/* Smooth APK / Mobile-First Interaction Utilities */
+/* Smooth APK / Mobile-First & Desktop Hover / Slide Transitions */
 @keyframes appRouteEnter {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -43,13 +43,114 @@
   }
 }
 
+@keyframes slidePanelEnter {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideDownEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalPopEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .app-route-enter {
-  animation: appRouteEnter 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: appRouteEnter 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.slide-panel-enter {
+  animation: slidePanelEnter 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.slide-down-enter {
+  animation: slideDownEnter 190ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.modal-pop-enter {
+  animation: modalPopEnter 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media screen {
+  .card-hover-lift {
+    transition:
+      transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 220ms ease,
+      border-color 220ms ease;
+    will-change: transform;
+  }
+
+  .card-hover-lift:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 24px -8px rgba(15, 23, 42, 0.12), 0 4px 10px -4px rgba(2, 107, 199, 0.08);
+  }
+
+  .card-hover-lift:active {
+    transform: translateY(-1px) scale(0.99);
+  }
+
+  html.dark .card-hover-lift:hover {
+    box-shadow: 0 14px 28px -8px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(56, 165, 246, 0.25);
+  }
+
+  .btn-hover-slide {
+    transition:
+      transform 190ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 190ms ease,
+      background-color 190ms ease,
+      border-color 190ms ease,
+      color 190ms ease;
+  }
+
+  .btn-hover-slide:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.12);
+  }
+
+  .btn-hover-slide:active:not(:disabled) {
+    transform: translateY(0) scale(0.97);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-route-enter {
-    animation: none;
+  .app-route-enter,
+  .slide-panel-enter,
+  .slide-down-enter,
+  .modal-pop-enter {
+    animation: none !important;
+  }
+
+  .card-hover-lift,
+  .btn-hover-slide {
+    transition: none !important;
+  }
+
+  .card-hover-lift:hover,
+  .card-hover-lift:active,
+  .btn-hover-slide:hover:not(:disabled),
+  .btn-hover-slide:active:not(:disabled) {
+    transform: none !important;
   }
 }
 

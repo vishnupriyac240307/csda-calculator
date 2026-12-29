@@ -39,7 +39,7 @@ export const SemesterCard: React.FC<SemesterCardProps> = ({
   const currentStatus = statusConfig[status];
 
   return (
-    <div className={`bg-white rounded-xl border border-slate-200 shadow-sm p-5 transition-all ${currentStatus.border} hover:shadow-md flex flex-col justify-between`}>
+    <div className={`bg-white rounded-xl border border-slate-200 shadow-sm p-5 card-hover-lift group ${currentStatus.border} flex flex-col justify-between`}>
       <div>
         <div className="flex items-center justify-between mb-3">
           <span className="text-xs font-bold uppercase tracking-wider text-csda-700 bg-csda-50 px-2.5 py-1 rounded-md">
@@ -130,7 +130,7 @@ export const SemesterCard: React.FC<SemesterCardProps> = ({
       <div className="mt-5 pt-3 border-t border-slate-100">
         <Link
           to={`/semesters?sem=${semester}`}
-          className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
+          className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold btn-hover-slide ${
             isCompleted
               ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
               : 'bg-csda-600 text-white hover:bg-csda-700 shadow-sm'
@@ -138,7 +138,7 @@ export const SemesterCard: React.FC<SemesterCardProps> = ({
         >
           <Calculator className="w-3.5 h-3.5" />
           <span>{isLocked ? 'View Locked Marks' : isCompleted ? 'View / Edit Marks' : 'Enter Marks'}</span>
-          <ChevronRight className="w-3.5 h-3.5" />
+          <ChevronRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
         </Link>
       </div>
     </div>

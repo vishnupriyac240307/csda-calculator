@@ -236,7 +236,7 @@ export const DashboardPage: React.FC = () => {
       <div className="flex items-center gap-3 overflow-x-auto pb-1">
         <Link
           to="/semesters"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-csda-300 hover:text-csda-700 text-xs font-semibold shadow-sm transition-all whitespace-nowrap"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-csda-300 hover:text-csda-700 text-xs font-semibold shadow-sm btn-hover-slide whitespace-nowrap"
         >
           <Calculator className="w-4 h-4 text-csda-600" />
           <span>Enter Semester Marks</span>
@@ -244,7 +244,7 @@ export const DashboardPage: React.FC = () => {
 
         <Link
           to="/results"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-csda-300 hover:text-csda-700 text-xs font-semibold shadow-sm transition-all whitespace-nowrap"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-csda-300 hover:text-csda-700 text-xs font-semibold shadow-sm btn-hover-slide whitespace-nowrap"
         >
           <FileText className="w-4 h-4 text-csda-600" />
           <span>View / Print Results</span>
@@ -252,7 +252,7 @@ export const DashboardPage: React.FC = () => {
 
         <Link
           to="/drive"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-csda-300 hover:text-csda-700 text-xs font-semibold shadow-sm transition-all whitespace-nowrap"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-csda-300 hover:text-csda-700 text-xs font-semibold shadow-sm btn-hover-slide whitespace-nowrap"
         >
           <FolderOpen className="w-4 h-4 text-indigo-600" />
           <span>Marksheet Drive</span>
@@ -263,7 +263,7 @@ export const DashboardPage: React.FC = () => {
 
         <Link
           to="/settings"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-csda-300 hover:text-csda-700 text-xs font-semibold shadow-sm transition-all whitespace-nowrap"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-csda-300 hover:text-csda-700 text-xs font-semibold shadow-sm btn-hover-slide whitespace-nowrap"
         >
           <Settings className="w-4 h-4 text-slate-500" />
           <span>Account Settings</span>
@@ -287,7 +287,7 @@ export const DashboardPage: React.FC = () => {
                 // ignore clipboard failure
               }
             }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-emerald-400 hover:text-emerald-700 text-xs font-semibold shadow-sm transition-all whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-emerald-400 hover:text-emerald-700 text-xs font-semibold shadow-sm btn-hover-slide whitespace-nowrap"
           >
             {copiedSummary ? (
               <>
@@ -329,7 +329,7 @@ export const DashboardPage: React.FC = () => {
                 setExportingCard(false);
               }
             }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-indigo-400 hover:text-indigo-700 text-xs font-semibold shadow-sm transition-all whitespace-nowrap disabled:opacity-60"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-indigo-400 hover:text-indigo-700 text-xs font-semibold shadow-sm btn-hover-slide whitespace-nowrap disabled:opacity-60"
           >
             {exportingCard ? (
               <Loader2 className="w-4 h-4 text-indigo-600 animate-spin" />
