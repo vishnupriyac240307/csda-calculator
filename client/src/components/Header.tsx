@@ -55,24 +55,24 @@ export const Header: React.FC = () => {
 
   return (
     <header className="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm no-print">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between h-16 items-center">
+      <div className="w-full px-4 sm:px-6 lg:px-8">
+        <div className="flex justify-between h-16 items-center gap-4">
           {/* Logo and App Title */}
           <Link
             to={isAuthenticated ? (isAdmin ? '/admin' : '/dashboard') : '/'}
-            className="flex items-center gap-3 group"
+            className="flex items-center gap-3 group shrink-0"
           >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-csda-600 to-csda-800 flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-csda-600 to-csda-800 flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform shrink-0">
               <GraduationCap className="w-6 h-6" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 whitespace-nowrap">
                 <span className="font-bold text-slate-900 tracking-tight text-lg">CSDA</span>
                 <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-csda-100 text-csda-800 border border-csda-200">
                   Calculator
                 </span>
               </div>
-              <p className="text-xs text-slate-500 font-medium hidden sm:block">
+              <p className="text-xs text-slate-500 font-medium hidden sm:block whitespace-nowrap">
                 B.Sc. Computer Science with Data Analytics
               </p>
             </div>
@@ -80,18 +80,18 @@ export const Header: React.FC = () => {
 
           {/* Desktop Navigation */}
           {isAuthenticated ? (
-            <div className="hidden md:flex items-center gap-1 lg:gap-2">
+            <div className="hidden md:flex items-center gap-1 lg:gap-1.5 xl:gap-2 min-w-0">
               {isAdmin ? (
                 /* ADMIN ONLY: Only Admin Rankings & Settings */
                 <Link
                   to="/admin"
-                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-bold transition-colors ${
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-bold whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
                     isActive('/admin')
                       ? 'bg-amber-100 text-amber-900 border border-amber-300'
                       : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200'
                   }`}
                 >
-                  <ShieldCheck className="w-4 h-4 text-amber-600" />
+                  <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
                   <span>Admin Rankings</span>
                 </Link>
               ) : (
@@ -99,78 +99,78 @@ export const Header: React.FC = () => {
                 <>
                   <Link
                     to="/dashboard"
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
+                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
                       isActive('/dashboard')
                         ? 'bg-csda-50 text-csda-700 font-semibold'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                     }`}
                   >
-                    <LayoutDashboard className="w-4 h-4" />
+                    <LayoutDashboard className="w-4 h-4 shrink-0" />
                     <span>Dashboard</span>
                   </Link>
 
                   <Link
                     to="/semesters"
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
+                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
                       location.pathname.startsWith('/semesters')
                         ? 'bg-csda-50 text-csda-700 font-semibold'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                     }`}
                   >
-                    <Calculator className="w-4 h-4" />
+                    <Calculator className="w-4 h-4 shrink-0" />
                     <span>Semester Marks</span>
                   </Link>
 
                   <Link
                     to="/results"
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
+                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
                       isActive('/results')
                         ? 'bg-csda-50 text-csda-700 font-semibold'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                     }`}
                   >
-                    <FileText className="w-4 h-4" />
+                    <FileText className="w-4 h-4 shrink-0" />
                     <span>Results</span>
                   </Link>
 
                   <Link
                     to="/drive"
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
+                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
                       isActive('/drive')
                         ? 'bg-csda-50 text-csda-700 font-semibold'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                     }`}
                   >
-                    <HardDrive className="w-4 h-4" />
+                    <HardDrive className="w-4 h-4 shrink-0" />
                     <span>Marksheet Drive</span>
                   </Link>
                 </>
               )}
 
-              <div className="h-6 w-px bg-slate-200 mx-1"></div>
+              <div className="h-6 w-px bg-slate-200 mx-1 shrink-0"></div>
 
               {/* Settings with Gear Icon */}
               <Link
                 to="/settings"
                 title="Settings & Profile"
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
+                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
                   isActive('/settings')
                     ? 'bg-csda-50 text-csda-700 font-semibold'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                 }`}
               >
-                <Settings className="w-4 h-4 text-slate-600" />
+                <Settings className="w-4 h-4 text-slate-600 shrink-0" />
                 <span>Settings</span>
               </Link>
 
               {/* User Profile Badge */}
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 text-xs font-medium text-slate-700 ml-1">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 text-xs font-medium text-slate-700 ml-1 shrink-0 whitespace-nowrap">
                 {isAdmin ? (
-                  <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                 ) : (
-                  <UserIcon className="w-3.5 h-3.5 text-csda-600" />
+                  <UserIcon className="w-3.5 h-3.5 text-csda-600 shrink-0" />
                 )}
-                <span className="max-w-[130px] truncate font-semibold" title={user?.fullName}>
+                <span className="max-w-[140px] xl:max-w-[220px] truncate font-semibold" title={user?.fullName}>
                   {user?.fullName}
                 </span>
                 <span className="text-slate-400">|</span>
@@ -181,7 +181,7 @@ export const Header: React.FC = () => {
 
               {!isOnline && (
                 <span
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold ml-1"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold ml-1 shrink-0"
                   title="Offline mode — cached app shell active"
                 >
                   <WifiOff className="w-3 h-3" />
@@ -195,7 +195,7 @@ export const Header: React.FC = () => {
                 onClick={toggleTheme}
                 title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                 aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-colors ml-1"
+                className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ml-1 shrink-0"
               >
                 {isDark ? (
                   <Sun className="w-4 h-4 text-amber-400" />
@@ -208,9 +208,9 @@ export const Header: React.FC = () => {
               <button
                 onClick={handleLogout}
                 title="Sign out"
-                className="flex items-center gap-1.5 text-sm font-medium text-red-600 hover:text-red-700 hover:bg-red-50 px-3 py-2 rounded-lg transition-colors ml-1"
+                className="flex items-center gap-1.5 text-sm font-medium text-red-600 hover:text-red-700 hover:bg-red-50 px-3 py-2 rounded-lg whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ml-1 shrink-0"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-4 h-4 shrink-0" />
                 <span className="hidden lg:inline">Logout</span>
               </button>
             </div>
