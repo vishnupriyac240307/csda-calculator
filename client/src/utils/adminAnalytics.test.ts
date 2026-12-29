@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { computeBatchAnalytics, computeBatchComparison } from './adminAnalytics';
+import {
+  computeBatchAnalytics,
+  computeBatchComparison,
+  computeSubjectDifficultyStats
+} from './adminAnalytics';
 import type { StudentAdminData } from '../types';
 
 function makeStudent(overrides: Partial<StudentAdminData> & { id: string; cgpa: number | null }): StudentAdminData {
@@ -170,6 +174,126 @@ describe('computeBatchAnalytics', () => {
       topCgpa: null,
       topperName: null,
       isLeadingAverage: false
+    });
+  });
+
+  it('computes subject difficulty averages, top marks, and pass rates', () => {
+    const stuA = makeStudent({
+      id: 'sa',
+      cgpa: 9.0,
+      semesterDetails: [
+        {
+          semester: 1,
+          status: 'Completed',
+          subjects: [
+            {
+              subjectId: 'CSDA101',
+              code: 'Core 1',
+              name: 'Programming in C',
+              category: 'Core Theory',
+              maxMarks: 100,
+              credits: 4,
+              isIncludedInGPA: true,
+              marksObtained: 92,
+              isValid: true,
+              gradePoint: 9.2,
+              weightedPoint: 36.8
+            },
+            {
+              subjectId: 'CSDA102',
+              code: 'Core 2',
+              name: 'Data Structures',
+              category: 'Core Theory',
+              maxMarks: 100,
+              credits: 4,
+              isIncludedInGPA: true,
+              marksObtained: 78,
+              isValid: true,
+              gradePoint: 7.8,
+              weightedPoint: 31.2
+            }
+          ],
+          totalEligibleCredits: 8,
+          completedCredits: 8,
+          totalWeightedPoints: 68,
+          totalMarksObtained: 170,
+          totalMaxMarks: 200,
+          percentage: 85,
+          displayPercentage: '85.00%',
+          sgpa: 8.5,
+          displaySgpa: '8.50',
+          isCompleted: true
+        }
+      ]
+    });
+    const stuB = makeStudent({
+      id: 'sb',
+      cgpa: 5.5,
+      semesterDetails: [
+        {
+          semester: 1,
+          status: 'Completed',
+          subjects: [
+            {
+              subjectId: 'CSDA101',
+              code: 'Core 1',
+              name: 'Programming in C',
+              category: 'Core Theory',
+              maxMarks: 100,
+              credits: 4,
+              isIncludedInGPA: true,
+              marksObtained: 80,
+              isValid: true,
+              gradePoint: 8.0,
+              weightedPoint: 32
+            },
+            {
+              subjectId: 'CSDA102',
+              code: 'Core 2',
+              name: 'Data Structures',
+              category: 'Core Theory',
+              maxMarks: 100,
+              credits: 4,
+              isIncludedInGPA: true,
+              marksObtained: 32,
+              isValid: true,
+              gradePoint: 3.2,
+              weightedPoint: 12.8
+            }
+          ],
+          totalEligibleCredits: 8,
+          completedCredits: 8,
+          totalWeightedPoints: 44.8,
+          totalMarksObtained: 112,
+          totalMaxMarks: 200,
+          percentage: 56,
+          displayPercentage: '56.00%',
+          sgpa: 5.6,
+          displaySgpa: '5.60',
+          isCompleted: true
+        }
+      ]
+    });
+
+    const stats = computeSubjectDifficultyStats([stuA, stuB], 1);
+    expect(stats).toHaveLength(2);
+    expect(stats[0]).toMatchObject({
+      subjectId: 'CSDA102',
+      attemptCount: 2,
+      avgMarks: 55,
+      avgPercentage: 55,
+      highestMarks: 78,
+      lowestMarks: 32,
+      arrearCount: 1,
+      passRate: 50
+    });
+    expect(stats[1]).toMatchObject({
+      subjectId: 'CSDA101',
+      attemptCount: 2,
+      avgMarks: 86,
+      highestMarks: 92,
+      arrearCount: 0,
+      passRate: 100
     });
   });
 });

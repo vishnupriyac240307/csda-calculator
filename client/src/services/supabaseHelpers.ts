@@ -46,6 +46,7 @@ export function mapProfileRow(row: any): UserProfile {
     username: row.username || fallbackUsername,
     role: row.role === 'admin' ? 'admin' : 'student',
     lockedSemesters: normalizeLockedSemesters(row.locked_semesters),
+    publicQrEnabled: row.public_qr_enabled !== false,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };

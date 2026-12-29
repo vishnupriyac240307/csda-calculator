@@ -14,6 +14,7 @@ import {
   ShieldAlert,
   ArrowLeft,
   Printer,
+  Lock
 } from 'lucide-react';
 
 interface VerifiedSemesterItem {
@@ -28,6 +29,7 @@ interface VerifiedSemesterItem {
   percentage: number | null;
   displayPercentage: string;
   marksheetStatus: string;
+  isLocked?: boolean;
 }
 
 interface VerifyTranscriptPayload {
@@ -54,6 +56,7 @@ interface VerifyTranscriptPayload {
   };
   verifiedMarksheetsCount: number;
   totalMarksheetsCount: number;
+  lockedSemesters?: number[];
   semesters: VerifiedSemesterItem[];
 }
 
@@ -121,14 +124,25 @@ export const VerifyTranscriptPage: React.FC = () => {
   }
 
   if (errorMessage || !record) {
+    const isPrivate = errorMessage?.toLowerCase().includes('private') ?? false;
     return (
       <div className="max-w-xl mx-auto px-4 py-14">
-        <div className="bg-white rounded-2xl border border-rose-200 shadow-sm p-8 text-center space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-200">
-            <ShieldAlert className="w-7 h-7" />
+        <div
+          className={`bg-white rounded-2xl shadow-sm p-8 text-center space-y-4 border ${
+            isPrivate ? 'border-amber-200' : 'border-rose-200'
+          }`}
+        >
+          <div
+            className={`w-14 h-14 rounded-2xl flex items-center justify-center mx-auto border ${
+              isPrivate
+                ? 'bg-amber-50 text-amber-600 border-amber-200'
+                : 'bg-rose-50 text-rose-600 border-rose-200'
+            }`}
+          >
+            {isPrivate ? <Lock className="w-7 h-7" /> : <ShieldAlert className="w-7 h-7" />}
           </div>
           <h1 className="text-xl font-extrabold text-slate-900">
-            Transcript Verification Failed
+            {isPrivate ? 'Verification Link Set to Private' : 'Transcript Verification Failed'}
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
             {errorMessage || 'No active student academic record matches this verification link.'}
@@ -249,6 +263,15 @@ export const VerifyTranscriptPage: React.FC = () => {
                     <span>{classification.label}</span>
                   </span>
                 )}
+                {(record.lockedSemesters?.length ?? 0) > 0 && (
+                  <span className="inline-flex items-center gap-1 font-bold bg-teal-500/20 text-teal-100 border border-teal-300/30 px-2.5 py-1 rounded-full">
+                    <Lock className="w-3 h-3" />
+                    <span>
+                      {record.lockedSemesters?.length} Department-Locked{' '}
+                      {record.lockedSemesters?.length === 1 ? 'Sem' : 'Sems'}
+                    </span>
+                  </span>
+                )}
               </div>
             </div>
 
@@ -320,7 +343,18 @@ export const VerifyTranscriptPage: React.FC = () => {
               {record.semesters.map((sem) => (
                 <tr key={sem.semester} className="hover:bg-slate-50/70">
                   <td className="px-5 py-3.5 font-sans font-bold text-slate-900">
-                    Semester {sem.semester}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span>Semester {sem.semester}</span>
+                      {sem.isLocked && (
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200"
+                          title="Verified & Locked by CSDA Department Admin"
+                        >
+                          <Lock className="w-2.5 h-2.5" />
+                          <span>Locked Seal</span>
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3.5 text-center text-slate-700">
                     {sem.completedCredits} / {sem.totalEligibleCredits}

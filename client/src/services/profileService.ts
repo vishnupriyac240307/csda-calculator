@@ -116,6 +116,25 @@ export const profileService = {
     };
   },
 
+  async updatePublicQrPrivacy(enabled: boolean): Promise<{ success: boolean; profile: UserProfile }> {
+    const userId = await requireCurrentUserId();
+    const { data: updated, error } = await supabase
+      .from('profiles')
+      .update({ public_qr_enabled: enabled })
+      .eq('id', userId)
+      .select('*')
+      .single();
+
+    if (error || !updated) {
+      throw createServiceError(error?.message || 'Unable to update QR privacy preference.', 400);
+    }
+
+    return {
+      success: true,
+      profile: mapProfileRow(updated)
+    };
+  },
+
   async changePassword(data: ChangePasswordData): Promise<{ success: boolean; message: string }> {
     if (!data.currentPassword || !data.newPassword || !data.confirmNewPassword) {
       throw createServiceError('All password fields are required.', 400);

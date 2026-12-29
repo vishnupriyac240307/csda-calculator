@@ -115,6 +115,7 @@ export interface UserProfile {
   username: string;
   role?: 'student' | 'admin';
   lockedSemesters?: number[];
+  publicQrEnabled?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }

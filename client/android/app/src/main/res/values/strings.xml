@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">CSDA Calculator</string>
-    <string name="title_activity_main">CSDA Calculator</string>
-    <string name="package_name">in.ac.kprcas.csda.calculator</string>
-    <string name="custom_url_scheme">in.ac.kprcas.csda.calculator</string>
-</resources>

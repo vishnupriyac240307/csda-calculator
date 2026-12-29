@@ -10,13 +10,18 @@ import {
   Settings,
   ShieldCheck,
   Building,
-  Loader2
+  Loader2,
+  QrCode,
+  Globe,
+  Lock
 } from 'lucide-react';
 
 export const SettingsPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [savingPrivacy, setSavingPrivacy] = useState(false);
+  const [privacyFeedback, setPrivacyFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -50,6 +55,29 @@ export const SettingsPage: React.FC = () => {
   }
 
   const isAdmin = user?.role === 'admin';
+  const publicQrEnabled = profile.publicQrEnabled !== false;
+
+  const handleTogglePublicQr = async () => {
+    try {
+      setSavingPrivacy(true);
+      setPrivacyFeedback(null);
+      const next = !publicQrEnabled;
+      const res = await profileService.updatePublicQrPrivacy(next);
+      if (res.success && res.profile) {
+        setProfile(res.profile);
+        updateUser(res.profile);
+        setPrivacyFeedback(
+          next
+            ? 'Public QR verification is now enabled for recruiters & verifiers.'
+            : 'QR verification link set to Private — external visitors cannot view your marks.'
+        );
+      }
+    } catch (err: any) {
+      setPrivacyFeedback(err?.message || 'Failed to update verification privacy setting.');
+    } finally {
+      setSavingPrivacy(false);
+    }
+  };
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -76,6 +104,59 @@ export const SettingsPage: React.FC = () => {
         initialProfile={profile}
         onProfileUpdated={(updated) => setProfile(updated)}
       />
+
+      {/* Section 2B (Student Only): QR Transcript Verification Privacy Control */}
+      {!isAdmin && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="px-6 py-5 border-b border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div
+                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
+                  publicQrEnabled
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                }`}
+              >
+                <QrCode className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Public QR Verification Link Privacy
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Control whether external recruiters or verifiers scanning your transcript QR code can view your marks &amp; CGPA summary.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleTogglePublicQr}
+              disabled={savingPrivacy}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold border transition-colors shrink-0 disabled:opacity-60 ${
+                publicQrEnabled
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+                  : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
+              }`}
+            >
+              {savingPrivacy ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : publicQrEnabled ? (
+                <Globe className="w-3.5 h-3.5 text-emerald-600" />
+              ) : (
+                <Lock className="w-3.5 h-3.5 text-amber-600" />
+              )}
+              <span>{publicQrEnabled ? 'Public (Verifiers Allowed)' : 'Private (Hidden)'}</span>
+            </button>
+          </div>
+
+          {privacyFeedback && (
+            <div className="px-6 py-3 bg-slate-50/70 text-xs font-semibold text-slate-700 border-t border-slate-100">
+              {privacyFeedback}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Section 3: Security & Change Password */}
       <ChangePasswordForm />

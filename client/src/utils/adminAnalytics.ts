@@ -231,3 +231,101 @@ export function computeBatchComparison(
     isLeadingAverage: bestYear !== null && r.yearCategory === bestYear
   }));
 }
+
+export interface SubjectDifficultyStat {
+  subjectId: string;
+  semester: number;
+  code: string;
+  name: string;
+  category: string;
+  maxMarks: number;
+  credits: number;
+  attemptCount: number;
+  avgMarks: number;
+  avgPercentage: number;
+  highestMarks: number;
+  lowestMarks: number;
+  arrearCount: number;
+  passRate: number;
+}
+
+export function computeSubjectDifficultyStats(
+  students: StudentAdminData[],
+  semester?: number
+): SubjectDifficultyStat[] {
+  const aggMap = new Map<
+    string,
+    {
+      semester: number;
+      code: string;
+      name: string;
+      category: string;
+      maxMarks: number;
+      credits: number;
+      sumMarks: number;
+      highest: number;
+      lowest: number;
+      arrearCount: number;
+      attemptCount: number;
+    }
+  >();
+
+  for (const stu of students) {
+    for (const sem of stu.semesterDetails) {
+      if (semester !== undefined && sem.semester !== semester) continue;
+      for (const sub of sem.subjects) {
+        if (!sub.isIncludedInGPA || !sub.isValid || sub.marksObtained === null || sub.maxMarks <= 0) {
+          continue;
+        }
+        const pct = (sub.marksObtained / sub.maxMarks) * 100;
+        const isArrear = pct < 40;
+        const existing = aggMap.get(sub.subjectId);
+        if (!existing) {
+          aggMap.set(sub.subjectId, {
+            semester: sem.semester,
+            code: sub.code,
+            name: sub.name,
+            category: sub.category,
+            maxMarks: sub.maxMarks,
+            credits: sub.credits,
+            sumMarks: sub.marksObtained,
+            highest: sub.marksObtained,
+            lowest: sub.marksObtained,
+            arrearCount: isArrear ? 1 : 0,
+            attemptCount: 1
+          });
+        } else {
+          existing.sumMarks += sub.marksObtained;
+          existing.highest = Math.max(existing.highest, sub.marksObtained);
+          existing.lowest = Math.min(existing.lowest, sub.marksObtained);
+          if (isArrear) existing.arrearCount += 1;
+          existing.attemptCount += 1;
+        }
+      }
+    }
+  }
+
+  return Array.from(aggMap.entries())
+    .map(([subjectId, item]) => {
+      const avgMarks = Number((item.sumMarks / item.attemptCount).toFixed(1));
+      const avgPercentage = Number(((avgMarks / item.maxMarks) * 100).toFixed(1));
+      const passRate = Math.round(((item.attemptCount - item.arrearCount) / item.attemptCount) * 100);
+      return {
+        subjectId,
+        semester: item.semester,
+        code: item.code,
+        name: item.name,
+        category: item.category,
+        maxMarks: item.maxMarks,
+        credits: item.credits,
+        attemptCount: item.attemptCount,
+        avgMarks,
+        avgPercentage,
+        highestMarks: item.highest,
+        lowestMarks: item.lowest,
+        arrearCount: item.arrearCount,
+        passRate
+      };
+    })
+    .sort((a, b) => a.avgPercentage - b.avgPercentage || a.passRate - b.passRate);
+}

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { BarChart3, ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, TrendingUp } from 'lucide-react';
+import { BarChart3, ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, TrendingUp, BookOpen } from 'lucide-react';
 import type { StudentAdminData } from '../types';
-import { computeBatchAnalytics } from '../utils/adminAnalytics';
+import { computeBatchAnalytics, computeSubjectDifficultyStats } from '../utils/adminAnalytics';
 
 interface AdminBatchAnalyticsChartProps {
   students: StudentAdminData[];
@@ -13,8 +13,14 @@ export const AdminBatchAnalyticsChart: React.FC<AdminBatchAnalyticsChartProps> =
   scopeLabel
 }) => {
   const [collapsed, setCollapsed] = useState(false);
+  const [selectedSubjectSem, setSelectedSubjectSem] = useState<number>(1);
+  const [showSubjectBreakdown, setShowSubjectBreakdown] = useState(false);
 
   const analytics = useMemo(() => computeBatchAnalytics(students), [students]);
+  const subjectStats = useMemo(
+    () => computeSubjectDifficultyStats(students, selectedSubjectSem),
+    [students, selectedSubjectSem]
+  );
 
   if (students.length === 0) return null;
 
@@ -157,6 +163,112 @@ export const AdminBatchAnalyticsChart: React.FC<AdminBatchAnalyticsChartProps> =
               ))}
             </div>
           </div>
+        </div>
+      )}
+
+      {!collapsed && (
+        <div className="pt-3 border-t border-slate-100 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setShowSubjectBreakdown((v) => !v)}
+              className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-700 hover:text-csda-700 transition-colors self-start"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-csda-600" />
+              <span>Subject Difficulty &amp; Pass-Rate Analyzer</span>
+              {showSubjectBreakdown ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </button>
+
+            {showSubjectBreakdown && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {[1, 2, 3, 4, 5, 6].map((sem) => (
+                  <button
+                    key={sem}
+                    type="button"
+                    onClick={() => setSelectedSubjectSem(sem)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                      selectedSubjectSem === sem
+                        ? 'bg-csda-600 text-white border-csda-600'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    Sem {sem}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {showSubjectBreakdown && (
+            subjectStats.length === 0 ? (
+              <p className="text-xs text-slate-400 italic py-2">
+                No entered subject marks for Semester {selectedSubjectSem} in {scopeLabel}.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {subjectStats.map((sub, idx) => (
+                  <div
+                    key={sub.subjectId}
+                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                        {sub.code} • Max {sub.maxMarks}
+                      </span>
+                      {idx === 0 && subjectStats.length > 1 ? (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                          Lowest Avg
+                        </span>
+                      ) : sub.arrearCount === 0 ? (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          100% Pass
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                          {sub.arrearCount} RA
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-xs font-bold text-slate-900 leading-snug line-clamp-2">
+                      {sub.name}
+                    </p>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] font-mono">
+                        <span className="text-slate-500">
+                          Avg: <strong className="text-slate-800">{sub.avgMarks}</strong> ({sub.avgPercentage}%)
+                        </span>
+                        <span className="text-emerald-700 font-bold">
+                          Top: {sub.highestMarks}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${
+                            sub.passRate < 80
+                              ? 'bg-rose-500'
+                              : sub.avgPercentage >= 75
+                              ? 'bg-emerald-500'
+                              : 'bg-csda-600'
+                          }`}
+                          style={{ width: `${Math.min(100, sub.avgPercentage)}%` }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] text-slate-500">
+                        <span>Pass Rate: {sub.passRate}%</span>
+                        <span className="font-mono">n={sub.attemptCount}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
+          )}
         </div>
       )}
     </div>

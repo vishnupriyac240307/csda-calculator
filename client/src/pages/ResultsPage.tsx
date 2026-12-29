@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { academicService } from '../services/academicService';
 import { marksheetService } from '../services/marksheetService';
@@ -854,6 +855,21 @@ export const ResultsPage: React.FC = () => {
                 {verificationUrl}
               </p>
             </div>
+
+            {user?.publicQrEnabled === false && (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900 flex items-center justify-between gap-2">
+                <span>
+                  <strong>Privacy Active:</strong> Your public QR link is currently hidden.
+                </span>
+                <Link
+                  to="/settings"
+                  onClick={() => setShowQrModal(false)}
+                  className="font-bold text-amber-800 underline shrink-0"
+                >
+                  Settings
+                </Link>
+              </div>
+            )}
 
             <button
               type="button"
