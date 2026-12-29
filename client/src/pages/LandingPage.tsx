@@ -19,6 +19,7 @@ export const LandingPage: React.FC = () => {
       {/* Hero Section */}
       <section className="relative overflow-hidden pt-12 pb-20 lg:pt-20 lg:pb-28 bg-gradient-to-b from-white via-csda-50/40 to-slate-50 border-b border-slate-200">
         <div className="absolute inset-0 bg-[radial-gradient(#38a5f6_1px,transparent_1px)] [background-size:24px_24px] opacity-15 pointer-events-none" />
+        <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[560px] h-[260px] rounded-full bg-csda-400/15 blur-3xl pointer-events-none" />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
           {/* Department Tag */}
@@ -45,24 +46,24 @@ export const LandingPage: React.FC = () => {
             {isAuthenticated ? (
               <Link
                 to="/dashboard"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-csda-600 hover:bg-csda-700 text-white font-semibold text-sm shadow-md hover:shadow-lg transition-all"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-csda-600 hover:bg-csda-700 text-white font-semibold text-sm shadow-md btn-hover-slide group"
               >
                 <span>Go to Academic Dashboard</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
               </Link>
             ) : (
               <>
                 <Link
                   to="/register"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-csda-600 hover:bg-csda-700 text-white font-semibold text-sm shadow-md hover:shadow-lg transition-all"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-csda-600 hover:bg-csda-700 text-white font-semibold text-sm shadow-md btn-hover-slide group"
                 >
                   <span>Get Started — Create Account</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
                 </Link>
 
                 <Link
                   to="/login"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm border border-slate-300 shadow-sm transition-all"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm border border-slate-300 shadow-sm btn-hover-slide"
                 >
                   <span>Student Login</span>
                 </Link>
@@ -107,10 +108,10 @@ export const LandingPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 stagger-grid">
             {/* Feature 1 */}
-            <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:shadow-md transition-all group">
-              <div className="w-12 h-12 rounded-xl bg-csda-100 text-csda-700 flex items-center justify-center mb-5 group-hover:scale-105 transition-transform">
+            <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-white card-hover-lift group">
+              <div className="w-12 h-12 rounded-xl bg-csda-100 text-csda-700 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform duration-200">
                 <Calculator className="w-6 h-6" />
               </div>
               <h3 className="text-lg font-bold text-slate-900 mb-2">Semester-wise SGPA</h3>
@@ -120,8 +121,8 @@ export const LandingPage: React.FC = () => {
             </div>
 
             {/* Feature 2 */}
-            <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:shadow-md transition-all group">
-              <div className="w-12 h-12 rounded-xl bg-csda-100 text-csda-700 flex items-center justify-center mb-5 group-hover:scale-105 transition-transform">
+            <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-white card-hover-lift group">
+              <div className="w-12 h-12 rounded-xl bg-csda-100 text-csda-700 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform duration-200">
                 <Award className="w-6 h-6" />
               </div>
               <h3 className="text-lg font-bold text-slate-900 mb-2">Cumulative CGPA Engine</h3>
@@ -131,35 +132,35 @@ export const LandingPage: React.FC = () => {
             </div>
 
             {/* Feature 3 */}
-            <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:shadow-md transition-all group">
-              <div className="w-12 h-12 rounded-xl bg-csda-100 text-csda-700 flex items-center justify-center mb-5 group-hover:scale-105 transition-transform">
+            <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-white card-hover-lift group">
+              <div className="w-12 h-12 rounded-xl bg-csda-100 text-csda-700 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform duration-200">
                 <Database className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">Persistent & Isolated Records</h3>
+              <h3 className="text-lg font-bold text-slate-900 mb-2">Persistent & Isolated Cloud</h3>
               <p className="text-sm text-slate-600 leading-relaxed">
-                Backed by MongoDB with complete account isolation. Save your progress seamlessly and access your records securely across phones, tablets, or computers.
+                Backed by Supabase PostgreSQL with Row-Level Security and Marksheet Drive storage so your records stay safe across every device.
               </p>
             </div>
 
             {/* Feature 4 */}
-            <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:shadow-md transition-all group">
-              <div className="w-12 h-12 rounded-xl bg-csda-100 text-csda-700 flex items-center justify-center mb-5 group-hover:scale-105 transition-transform">
+            <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-white card-hover-lift group">
+              <div className="w-12 h-12 rounded-xl bg-csda-100 text-csda-700 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform duration-200">
                 <Printer className="w-6 h-6" />
               </div>
               <h3 className="text-lg font-bold text-slate-900 mb-2">A4 Printable Transcripts</h3>
               <p className="text-sm text-slate-600 leading-relaxed">
-                Export and print clean, professional academic summary reports formatted specifically for standard A4 paper, free from web navigation controls.
+                Export detailed or 1-page compact internship/placement transcripts with verified QR verification stamps formatted cleanly for A4 PDF printing.
               </p>
             </div>
 
             {/* Feature 5 */}
-            <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:shadow-md transition-all group">
-              <div className="w-12 h-12 rounded-xl bg-csda-100 text-csda-700 flex items-center justify-center mb-5 group-hover:scale-105 transition-transform">
+            <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-white card-hover-lift group">
+              <div className="w-12 h-12 rounded-xl bg-csda-100 text-csda-700 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform duration-200">
                 <ShieldCheck className="w-6 h-6 text-emerald-600" />
               </div>
               <h3 className="text-lg font-bold text-slate-900 mb-2">Student Profile Management</h3>
               <p className="text-sm text-slate-600 leading-relaxed">
-                Dedicated Settings page to view and edit student details, manage roll number credentials, and update passwords with real-time verification.
+                Dedicated Settings page to view and edit student details, manage roll number credentials, control QR privacy, and update passwords cleanly.
               </p>
             </div>
           </div>

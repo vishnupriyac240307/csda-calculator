@@ -32,23 +32,23 @@ export const SubjectRow: React.FC<SubjectRowProps> = ({ detail, onMarkChange, is
 
   return (
     <tr
-      className={`border-b border-slate-100 transition-colors ${
+      className={`group border-b border-slate-100 transition-colors duration-150 ${
         !isValid
           ? 'bg-red-50/60'
           : isArrear
-          ? 'bg-rose-50/60 hover:bg-rose-50'
+          ? 'bg-rose-50/60 hover:bg-rose-50/90'
           : !isIncludedInGPA
           ? 'bg-slate-50/70 hover:bg-slate-100/60 text-slate-500'
           : marksObtained !== null
-          ? 'hover:bg-csda-50/30'
-          : 'hover:bg-slate-50/60'
+          ? 'hover:bg-csda-50/45'
+          : 'hover:bg-slate-50/80'
       }`}
     >
       {/* Subject Information */}
       <td className="px-4 sm:px-6 py-4">
         <div className="flex items-start gap-3">
           <div
-            className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 ${
+            className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 transition-transform duration-200 group-hover:scale-110 ${
               !isIncludedInGPA
                 ? 'bg-slate-200 text-slate-500'
                 : isLab

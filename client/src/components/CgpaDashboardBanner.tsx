@@ -41,7 +41,9 @@ export const CgpaDashboardBanner: React.FC<CgpaDashboardBannerProps> = ({ summar
   const classification = getDegreeClassification(summary.cgpa);
 
   return (
-    <div className="bg-[#0b1329] border border-blue-900/60 rounded-3xl p-6 sm:p-8 shadow-xl text-white">
+    <div className="relative overflow-hidden bg-gradient-to-br from-[#0b1329] via-[#0e1938] to-[#081024] border border-blue-900/60 rounded-3xl p-6 sm:p-8 shadow-xl text-white">
+      <div className="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-24 -right-24 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
       {/* Top Banner Bar matching Image 3 */}
       <div className="flex items-center justify-between border-b border-blue-900/40 pb-4 mb-6">
         <div className="flex items-center gap-2.5">
@@ -57,7 +59,7 @@ export const CgpaDashboardBanner: React.FC<CgpaDashboardBannerProps> = ({ summar
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
         {/* Left Section: CURRENT CGPA Card matching Image 3 */}
-        <div className="lg:col-span-5 bg-slate-900/80 border border-slate-700/60 rounded-2xl p-6 sm:p-7 text-center flex flex-col items-center justify-center">
+        <div className="lg:col-span-5 relative bg-slate-900/80 border border-slate-700/60 hover:border-blue-500/60 transition-all duration-300 rounded-2xl p-6 sm:p-7 text-center flex flex-col items-center justify-center shadow-inner">
           <div className="flex items-center justify-center gap-1.5 text-blue-300 font-bold text-xs uppercase tracking-wider">
             <Award className="w-4 h-4 text-blue-400" />
             <span>CURRENT CGPA</span>
@@ -111,7 +113,7 @@ export const CgpaDashboardBanner: React.FC<CgpaDashboardBannerProps> = ({ summar
             SEMESTER OVERVIEW & PERCENTAGE
           </h3>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 stagger-grid">
             {allSix.map((sem, idx) => {
               const isDone = sem.isCompleted;
 
@@ -141,10 +143,10 @@ export const CgpaDashboardBanner: React.FC<CgpaDashboardBannerProps> = ({ summar
                 <div
                   key={sem.semester}
                   onClick={() => navigate(`/semesters?sem=${sem.semester}`)}
-                  className={`p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer group flex flex-col justify-between ${
+                  className={`p-3.5 sm:p-4 rounded-2xl border cursor-pointer group flex flex-col justify-between card-hover-lift ${
                     isDone
-                      ? 'bg-slate-900/90 border-slate-700/70 hover:border-blue-500 hover:bg-slate-800/90'
-                      : 'bg-slate-900/50 border-slate-800/80 hover:border-slate-700 hover:bg-slate-900/70 opacity-80'
+                      ? 'bg-slate-900/90 border-slate-700/70 hover:border-blue-400 hover:bg-slate-800/90'
+                      : 'bg-slate-900/50 border-slate-800/80 hover:border-slate-600 hover:bg-slate-900/80 opacity-85 hover:opacity-100'
                   }`}
                   title={`Click to view Semester ${sem.semester}`}
                 >

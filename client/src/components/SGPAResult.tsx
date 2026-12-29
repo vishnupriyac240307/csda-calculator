@@ -25,12 +25,18 @@ export const SGPAResult: React.FC<SGPAResultProps> = ({
     status,
     displaySgpa,
     completedCredits,
+    totalEligibleCredits,
     totalMarksObtained,
     totalMaxMarks,
     displayPercentage,
     totalWeightedPoints,
     isCompleted
   } = calculation;
+
+  const completionPct =
+    totalEligibleCredits > 0
+      ? Math.min(100, Math.round((completedCredits / totalEligibleCredits) * 100))
+      : 0;
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-7 transition-all">
@@ -96,7 +102,7 @@ export const SGPAResult: React.FC<SGPAResultProps> = ({
         {/* Right Side: 3 Metric Stat Boxes matching Image 1 */}
         <div className="flex items-center gap-3 sm:gap-4 flex-wrap sm:flex-nowrap">
           {/* Box 1: CREDITS */}
-          <div className="flex-1 sm:flex-none min-w-[90px] sm:min-w-[110px] bg-slate-50/80 border border-slate-200/80 rounded-2xl p-3 sm:p-4 text-center">
+          <div className="flex-1 sm:flex-none min-w-[90px] sm:min-w-[110px] bg-slate-50/80 border border-slate-200/80 rounded-2xl p-3 sm:p-4 text-center card-hover-lift">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
               Credits
             </span>
@@ -106,7 +112,7 @@ export const SGPAResult: React.FC<SGPAResultProps> = ({
           </div>
 
           {/* Box 2: TOTAL MARKS */}
-          <div className="flex-1 sm:flex-none min-w-[120px] sm:min-w-[140px] bg-slate-50/80 border border-slate-200/80 rounded-2xl p-3 sm:p-4 text-center">
+          <div className="flex-1 sm:flex-none min-w-[120px] sm:min-w-[140px] bg-slate-50/80 border border-slate-200/80 rounded-2xl p-3 sm:p-4 text-center card-hover-lift">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
               Total Marks
             </span>
@@ -116,7 +122,7 @@ export const SGPAResult: React.FC<SGPAResultProps> = ({
           </div>
 
           {/* Box 3: WEIGHTED PTS */}
-          <div className="flex-1 sm:flex-none min-w-[120px] sm:min-w-[140px] bg-slate-50/80 border border-slate-200/80 rounded-2xl p-3 sm:p-4 text-center">
+          <div className="flex-1 sm:flex-none min-w-[120px] sm:min-w-[140px] bg-slate-50/80 border border-slate-200/80 rounded-2xl p-3 sm:p-4 text-center card-hover-lift">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
               Weighted Pts
             </span>
@@ -127,13 +133,33 @@ export const SGPAResult: React.FC<SGPAResultProps> = ({
         </div>
       </div>
 
+      {/* Live Semester Credit Completion Bar */}
+      <div className="mt-5 space-y-1.5">
+        <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+          <span>Semester Credit Progress</span>
+          <span className="font-mono font-bold text-slate-700">
+            {completedCredits} / {totalEligibleCredits} Cr ({completionPct}%)
+          </span>
+        </div>
+        <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all duration-500 ${
+              isCompleted
+                ? 'bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500 shimmer-bar'
+                : 'bg-gradient-to-r from-csda-500 via-sky-400 to-csda-600 shimmer-bar'
+            }`}
+            style={{ width: `${completionPct}%` }}
+          />
+        </div>
+      </div>
+
       {/* Bottom Subtle Save State & Reset Controls */}
       <div className="mt-4 pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2">
           {saveStatus === 'saving' && (
             <span className="text-csda-700 flex items-center gap-1.5 font-medium">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              Saving changes to MongoDB...
+              Saving changes to cloud database...
             </span>
           )}
           {saveStatus === 'saved' && (

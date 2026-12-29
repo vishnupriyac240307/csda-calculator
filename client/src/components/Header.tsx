@@ -54,7 +54,7 @@ export const Header: React.FC = () => {
   const isAdmin = user?.role === 'admin';
 
   return (
-    <header className="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm no-print">
+    <header className="glass-header bg-white/90 backdrop-blur-md border-b border-slate-200/90 sticky top-0 z-50 shadow-sm no-print transition-colors duration-200">
       <div className="w-full px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16 items-center gap-4">
           {/* Logo and App Title */}

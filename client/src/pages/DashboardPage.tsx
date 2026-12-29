@@ -153,7 +153,7 @@ export const DashboardPage: React.FC = () => {
           <div className="flex items-center gap-3 flex-wrap">
             <Link
               to="/settings"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold backdrop-blur-sm border border-white/15 transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold backdrop-blur-sm border border-white/15 btn-hover-slide"
             >
               <Settings className="w-4 h-4 text-csda-300" />
               <span>Settings & Profile</span>
@@ -161,7 +161,7 @@ export const DashboardPage: React.FC = () => {
 
             <Link
               to="/semesters?sem=1"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-csda-500 hover:bg-csda-400 text-white text-xs font-semibold shadow-md transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-csda-500 hover:bg-csda-400 text-white text-xs font-semibold shadow-md btn-hover-slide"
             >
               <Calculator className="w-4 h-4" />
               <span>Enter Marks</span>
@@ -186,7 +186,7 @@ export const DashboardPage: React.FC = () => {
       )}
 
       {/* Academic Summary Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 stagger-grid">
         <DashboardCard
           title="Cumulative CGPA"
           value={summary?.displayCgpa || 'N/A'}
@@ -445,7 +445,7 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 stagger-grid">
           {(() => {
             const momentumMap = computeSemesterMomentum(semesterResults);
             return semesterResults.map((sem) => {
