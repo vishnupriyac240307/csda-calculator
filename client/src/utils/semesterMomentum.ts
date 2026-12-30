@@ -1,5 +1,6 @@
 import type {
   MarksheetRecord,
+  OverallAcademicSummary,
   SemesterCalculationResult
 } from '../types';
 
@@ -147,4 +148,123 @@ export function buildStudentActivityFeed(params: {
     const tb = b.timestamp ? new Date(b.timestamp).getTime() : 0;
     return tb - ta;
   });
+}
+
+export interface ArrearSubjectItem {
+  semester: number;
+  subjectId: string;
+  code: string;
+  name: string;
+  marksObtained: number;
+  maxMarks: number;
+  credits: number;
+  percentage: number;
+}
+
+export interface RoadmapMilestone {
+  targetCgpa: number;
+  label: string;
+  status: 'achieved' | 'reachable' | 'unreachable';
+  requiredRemainingSgpa: number | null;
+  approxPercentage: number | null;
+}
+
+export interface ArrearAndRoadmapSummary {
+  arrears: ArrearSubjectItem[];
+  totalCreditsAtRisk: number;
+  remainingCredits: number;
+  remainingSemestersCount: number;
+  milestones: RoadmapMilestone[];
+}
+
+export function computeArrearsAndRoadmap(
+  summary: OverallAcademicSummary,
+  semesters: SemesterCalculationResult[]
+): ArrearAndRoadmapSummary {
+  const arrears: ArrearSubjectItem[] = [];
+  let totalCreditsAtRisk = 0;
+
+  const sortedSemesters = [...semesters].sort((a, b) => a.semester - b.semester);
+  for (const sem of sortedSemesters) {
+    for (const sub of sem.subjects) {
+      if (!sub.isIncludedInGPA || !sub.isValid || sub.marksObtained === null || sub.maxMarks <= 0) {
+        continue;
+      }
+      const percentage = Number(((sub.marksObtained / sub.maxMarks) * 100).toFixed(1));
+      if (percentage < 40) {
+        arrears.push({
+          semester: sem.semester,
+          subjectId: sub.subjectId,
+          code: sub.code,
+          name: sub.name,
+          marksObtained: sub.marksObtained,
+          maxMarks: sub.maxMarks,
+          credits: sub.credits,
+          percentage
+        });
+        totalCreditsAtRisk += sub.credits;
+      }
+    }
+  }
+
+  const remainingCredits = Math.max(0, summary.totalEligibleCredits - summary.completedCredits);
+  const remainingSemestersCount = sortedSemesters.filter((s) => !s.isCompleted).length;
+
+  const targets = [
+    { targetCgpa: 7.5, label: '7.50+ First Class / Placement' },
+    { targetCgpa: 9.0, label: '9.00+ Distinction' }
+  ];
+
+  const milestones: RoadmapMilestone[] = targets.map(({ targetCgpa, label }) => {
+    if (remainingCredits === 0) {
+      const achieved = summary.cgpa !== null && summary.cgpa >= targetCgpa;
+      return {
+        targetCgpa,
+        label,
+        status: achieved ? 'achieved' : 'unreachable',
+        requiredRemainingSgpa: null,
+        approxPercentage: null
+      };
+    }
+
+    const totalWeightedNeeded = targetCgpa * summary.totalEligibleCredits;
+    const rawRequired = (totalWeightedNeeded - summary.totalWeightedPoints) / remainingCredits;
+    const requiredRounded = Number(Math.max(0, rawRequired).toFixed(2));
+
+    if (rawRequired <= 0) {
+      return {
+        targetCgpa,
+        label,
+        status: 'achieved',
+        requiredRemainingSgpa: 0,
+        approxPercentage: 0
+      };
+    }
+
+    if (rawRequired > 10) {
+      return {
+        targetCgpa,
+        label,
+        status: 'unreachable',
+        requiredRemainingSgpa: requiredRounded,
+        approxPercentage: null
+      };
+    }
+
+    return {
+      targetCgpa,
+      label,
+      status: 'reachable',
+      requiredRemainingSgpa: requiredRounded,
+      approxPercentage: Number((requiredRounded * 10).toFixed(1))
+    };
+  });
+
+  return {
+    arrears,
+    totalCreditsAtRisk,
+    remainingCredits,
+    remainingSemestersCount,
+    milestones
+  };
 }

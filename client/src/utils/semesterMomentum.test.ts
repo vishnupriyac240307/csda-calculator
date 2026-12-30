@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildStudentActivityFeed,
+  computeArrearsAndRoadmap,
   computeSemesterMomentum
 } from './semesterMomentum';
-import type { MarksheetRecord, SemesterCalculationResult } from '../types';
+import type {
+  MarksheetRecord,
+  OverallAcademicSummary,
+  SemesterCalculationResult
+} from '../types';
 
 function makeSemester(
   semester: number,
@@ -144,5 +149,113 @@ describe('buildStudentActivityFeed', () => {
     expect(feed[4].id).toBe('lock-sem-1');
     expect(feed[5].id).toBe('lock-sem-3');
     expect(feed[5].timestamp).toBeNull();
+  });
+});
+
+describe('computeArrearsAndRoadmap', () => {
+  it('identifies active RA subjects, credits at risk, and target CGPA roadmap', () => {
+    const sem1 = makeSemester(1, 8.0, 'Completed');
+    sem1.subjects = [
+      {
+        subjectId: 'CSDA101',
+        code: 'Core 1',
+        name: 'Programming in C',
+        category: 'Core Theory',
+        maxMarks: 100,
+        credits: 4,
+        isIncludedInGPA: true,
+        marksObtained: 85,
+        isValid: true,
+        gradePoint: 8.5,
+        weightedPoint: 34
+      },
+      {
+        subjectId: 'CSDA102',
+        code: 'Core 2',
+        name: 'Data Structures',
+        category: 'Core Theory',
+        maxMarks: 50,
+        credits: 2,
+        isIncludedInGPA: true,
+        marksObtained: 18,
+        isValid: true,
+        gradePoint: 3.6,
+        weightedPoint: 7.2
+      }
+    ];
+    const sem2 = makeSemester(2, null, 'Not Started');
+
+    const summary: OverallAcademicSummary = {
+      cgpa: 8.0,
+      displayCgpa: '8.00',
+      isFinalCGPA: false,
+      cgpaType: 'Current CGPA',
+      completedSemestersCount: 1,
+      totalSemestersCount: 6,
+      completedCredits: 42,
+      totalEligibleCredits: 84,
+      totalMarksObtained: 300,
+      totalMaxMarks: 375,
+      overallPercentage: 80,
+      displayOverallPercentage: '80.00%',
+      overallProgressPercentage: 50,
+      totalWeightedPoints: 336,
+      semesters: [sem1, sem2],
+      explanation: 'Test'
+    };
+
+    const res = computeArrearsAndRoadmap(summary, [sem1, sem2]);
+
+    expect(res.arrears).toHaveLength(1);
+    expect(res.arrears[0]).toMatchObject({
+      semester: 1,
+      subjectId: 'CSDA102',
+      credits: 2,
+      percentage: 36
+    });
+    expect(res.totalCreditsAtRisk).toBe(2);
+    expect(res.remainingCredits).toBe(42);
+    expect(res.remainingSemestersCount).toBe(1);
+
+    // Target 7.50: needed = 7.5*84 = 630; remaining needed = (630 - 336) / 42 = 7.00
+    expect(res.milestones[0]).toMatchObject({
+      targetCgpa: 7.5,
+      status: 'reachable',
+      requiredRemainingSgpa: 7.0,
+      approxPercentage: 70
+    });
+
+    // Target 9.00: needed = 9*84 = 756; remaining needed = (756 - 336) / 42 = 10.00
+    expect(res.milestones[1]).toMatchObject({
+      targetCgpa: 9.0,
+      status: 'reachable',
+      requiredRemainingSgpa: 10.0,
+      approxPercentage: 100
+    });
+  });
+
+  it('marks impossible target > 10 SGPA as unreachable', () => {
+    const sem1 = makeSemester(1, 6.0, 'Completed');
+    const summary: OverallAcademicSummary = {
+      cgpa: 6.0,
+      displayCgpa: '6.00',
+      isFinalCGPA: false,
+      cgpaType: 'Current CGPA',
+      completedSemestersCount: 1,
+      totalSemestersCount: 6,
+      completedCredits: 56,
+      totalEligibleCredits: 84,
+      totalMarksObtained: 0,
+      totalMaxMarks: 0,
+      overallPercentage: 60,
+      displayOverallPercentage: '60.00%',
+      overallProgressPercentage: 66.7,
+      totalWeightedPoints: 336,
+      semesters: [sem1],
+      explanation: 'Test'
+    };
+
+    const res = computeArrearsAndRoadmap(summary, [sem1]);
+    expect(res.milestones[1].status).toBe('unreachable');
   });
 });

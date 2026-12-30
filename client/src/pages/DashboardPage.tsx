@@ -32,6 +32,8 @@ import { TargetCgpaPlanner } from '../components/TargetCgpaPlanner';
 import { PortfolioReadinessCard } from '../components/PortfolioReadinessCard';
 import { DepartmentNoticeBanner } from '../components/DepartmentNoticeBanner';
 import { StudentActivityFeed } from '../components/StudentActivityFeed';
+import { ArrearAndRoadmapCard } from '../components/ArrearAndRoadmapCard';
+import { SkeletonLoader } from '../components/SkeletonLoader';
 import {
   Award,
   BookOpen,
@@ -108,12 +110,7 @@ export const DashboardPage: React.FC = () => {
   }, []);
 
   if (loading) {
-    return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center">
-        <Loader2 className="w-10 h-10 text-csda-600 animate-spin" />
-        <p className="text-slate-600 text-sm font-medium mt-3">Loading academic records...</p>
-      </div>
-    );
+    return <SkeletonLoader variant="dashboard" />;
   }
 
   return (
@@ -415,6 +412,11 @@ export const DashboardPage: React.FC = () => {
 
       {/* Batch-Synced KPR Rank Badges */}
       <BatchRankBadges batchStats={batchStats} summary={summary} />
+
+      {/* Active Arrear (RA) Tracker & Next-Semester Target Roadmap */}
+      {summary && (
+        <ArrearAndRoadmapCard summary={summary} semesters={semesterResults} />
+      )}
 
       {/* Performance & Category Breakdown Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

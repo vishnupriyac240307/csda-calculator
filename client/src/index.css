@@ -127,6 +127,17 @@
   animation: progressShimmer 3.2s linear infinite;
 }
 
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+  animation: progressShimmer 1.6s ease-in-out infinite;
+}
+
+html.dark .skeleton-shimmer {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+
 @media screen {
   .card-hover-lift {
     transition:
@@ -174,7 +185,8 @@
   .slide-down-enter,
   .modal-pop-enter,
   .stagger-grid > *,
-  .shimmer-bar {
+  .shimmer-bar,
+  .skeleton-shimmer {
     animation: none !important;
   }
 

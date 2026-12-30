@@ -20,11 +20,11 @@ import {
 } from '../utils/calculation';
 import { SubjectTable } from '../components/SubjectTable';
 import { SGPAResult } from '../components/SGPAResult';
+import { SkeletonLoader } from '../components/SkeletonLoader';
 import {
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
-  Loader2,
   Sparkles,
   CheckCircle2,
   Lock,
@@ -295,14 +295,7 @@ export const SemesterPage: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center">
-        <Loader2 className="w-10 h-10 text-csda-600 animate-spin" />
-        <p className="text-slate-600 text-sm font-medium mt-3">
-          Loading Semester {activeSemester} coursework...
-        </p>
-      </div>
-    );
+    return <SkeletonLoader variant="semester" />;
   }
 
   const currentSemDef = curriculum.semesters.find((s) => s.semester === activeSemester);

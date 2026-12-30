@@ -28,7 +28,7 @@ export const MarksheetPreviewModal: React.FC<MarksheetPreviewModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
-      <div className="bg-white rounded-2xl max-w-5xl w-full h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div className="modal-pop-enter bg-white rounded-2xl max-w-5xl w-full h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
         {/* Modal Header */}
         <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
@@ -49,7 +49,7 @@ export const MarksheetPreviewModal: React.FC<MarksheetPreviewModalProps> = ({
               href={doc.signedUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold btn-hover-slide"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Open Tab</span>
@@ -58,7 +58,7 @@ export const MarksheetPreviewModal: React.FC<MarksheetPreviewModalProps> = ({
             <a
               href={doc.signedUrl}
               download={doc.fileName}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-csda-600 hover:bg-csda-700 text-white text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-csda-600 hover:bg-csda-700 text-white text-xs font-semibold btn-hover-slide"
             >
               <Download className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Download</span>

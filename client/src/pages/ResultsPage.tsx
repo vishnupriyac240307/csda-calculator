@@ -13,6 +13,7 @@ import { getYearFromRollNumber } from '../utils/yearCategory';
 import { downloadAchievementCardPng } from '../utils/achievementCardPng';
 import { downloadStudentTranscriptCsv } from '../utils/transcriptExport';
 import { MarksheetRecord, OverallAcademicSummary, SemesterCalculationResult } from '../types';
+import { SkeletonLoader } from '../components/SkeletonLoader';
 import {
   Printer,
   RotateCcw,
@@ -145,12 +146,7 @@ export const ResultsPage: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center">
-        <Loader2 className="w-10 h-10 text-csda-600 animate-spin" />
-        <p className="text-slate-600 text-sm font-medium mt-3">Compiling academic transcript...</p>
-      </div>
-    );
+    return <SkeletonLoader variant="results" />;
   }
 
   return (

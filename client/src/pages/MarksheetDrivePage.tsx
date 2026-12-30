@@ -22,6 +22,7 @@ import { compressMarksheetImageIfNeeded } from '../utils/imageCompression';
 import { MarksheetRecord } from '../types';
 import { MarksheetPreviewModal } from '../components/MarksheetPreviewModal';
 import { DepartmentNoticeBanner } from '../components/DepartmentNoticeBanner';
+import { SkeletonLoader } from '../components/SkeletonLoader';
 import { useAuth } from '../context/AuthContext';
 
 const SEMESTERS = [1, 2, 3, 4, 5, 6];
@@ -262,12 +263,7 @@ export const MarksheetDrivePage: React.FC = () => {
   const uploadedCount = Object.keys(marksheets).length;
 
   if (loading) {
-    return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center">
-        <Loader2 className="w-10 h-10 text-csda-600 animate-spin" />
-        <p className="text-slate-600 text-sm font-medium mt-3">Loading your Marksheet Drive...</p>
-      </div>
-    );
+    return <SkeletonLoader variant="drive" />;
   }
 
   return (
@@ -353,9 +349,9 @@ export const MarksheetDrivePage: React.FC = () => {
                   void uploadMarksheetFile(sem, droppedFile);
                 }
               }}
-              className={`p-5 sm:px-6 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors ${
+              className={`p-5 sm:px-6 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-200 ${
                 isDragOver
-                  ? 'bg-csda-50/70 ring-2 ring-inset ring-csda-500'
+                  ? 'bg-csda-50/80 ring-2 ring-inset ring-csda-500 scale-[1.01] shadow-inner'
                   : 'hover:bg-slate-50/70'
               }`}
             >
@@ -377,7 +373,7 @@ export const MarksheetDrivePage: React.FC = () => {
                     type="button"
                     onClick={() => handleView(sem)}
                     title={`Preview Semester ${sem} marksheet`}
-                    className="w-14 h-14 rounded-xl overflow-hidden flex-shrink-0 border border-emerald-200 bg-slate-100 shadow-xs hover:ring-2 hover:ring-csda-500 transition-all"
+                    className="w-14 h-14 rounded-xl overflow-hidden flex-shrink-0 border border-emerald-200 bg-slate-100 shadow-xs hover:ring-2 hover:ring-csda-500 hover:scale-105 transition-all duration-200"
                   >
                     <img
                       src={thumbUrl}
@@ -567,7 +563,7 @@ export const MarksheetDrivePage: React.FC = () => {
                       type="button"
                       onClick={() => handleView(sem)}
                       disabled={isBusy || isPreviewLoading}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-csda-50 hover:bg-csda-100 text-csda-700 border border-csda-200 text-xs font-bold transition-colors disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-csda-50 hover:bg-csda-100 text-csda-700 border border-csda-200 text-xs font-bold btn-hover-slide disabled:opacity-50"
                     >
                       {isPreviewLoading ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -581,7 +577,7 @@ export const MarksheetDrivePage: React.FC = () => {
                       type="button"
                       onClick={() => triggerFilePicker(sem)}
                       disabled={isBusy}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition-colors disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold btn-hover-slide disabled:opacity-50"
                     >
                       {isBusy ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -595,7 +591,7 @@ export const MarksheetDrivePage: React.FC = () => {
                       type="button"
                       onClick={() => setDeleteTargetSem(sem)}
                       disabled={isBusy}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition-colors disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold btn-hover-slide disabled:opacity-50"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Delete</span>
@@ -606,7 +602,7 @@ export const MarksheetDrivePage: React.FC = () => {
                     type="button"
                     onClick={() => triggerFilePicker(sem)}
                     disabled={isBusy}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-csda-600 hover:bg-csda-700 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-csda-600 hover:bg-csda-700 text-white text-xs font-bold shadow-sm btn-hover-slide disabled:opacity-50"
                   >
                     {isBusy ? (
                       <>
@@ -630,7 +626,7 @@ export const MarksheetDrivePage: React.FC = () => {
       {/* Delete Confirmation Modal */}
       {deleteTargetSem !== null && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200">
+          <div className="modal-pop-enter bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200">
             <h3 className="text-base font-bold text-slate-900">
               Delete Semester {deleteTargetSem} Marksheet?
             </h3>

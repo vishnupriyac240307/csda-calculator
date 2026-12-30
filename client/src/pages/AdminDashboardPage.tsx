@@ -19,6 +19,7 @@ import { AdminStudentMarksModal } from '../components/AdminStudentMarksModal';
 import { AdminBatchAnalyticsChart } from '../components/AdminBatchAnalyticsChart';
 import { AdminBatchComparisonCard } from '../components/AdminBatchComparisonCard';
 import { AdminMeritCertificateModal } from '../components/AdminMeritCertificateModal';
+import { SkeletonLoader } from '../components/SkeletonLoader';
 import {
   Users,
   Award,
@@ -697,14 +698,7 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center">
-        <Loader2 className="w-10 h-10 text-csda-600 animate-spin" />
-        <p className="text-slate-600 text-sm font-medium mt-3">
-          Loading CSDA Department Academic Records...
-        </p>
-      </div>
-    );
+    return <SkeletonLoader variant="admin" />;
   }
 
   if (error) {
@@ -1999,7 +1993,7 @@ export const AdminDashboardPage: React.FC = () => {
       {/* Per-Student Marksheets Modal */}
       {selectedStudentForDocs && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
-          <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+          <div className="modal-pop-enter bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
@@ -2171,7 +2165,7 @@ export const AdminDashboardPage: React.FC = () => {
       {/* Re-upload Remark Modal */}
       {reuploadModalDoc && (
         <div className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+          <div className="modal-pop-enter bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
@@ -2237,7 +2231,7 @@ export const AdminDashboardPage: React.FC = () => {
       {/* Delete Student Confirmation Modal */}
       {deleteConfirmStudent && (
         <div className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+          <div className="modal-pop-enter bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
